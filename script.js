@@ -7,9 +7,37 @@ const CSV_PATHS = [
   './stars.csv',
 ];
 
+const DEFAULT_SKY_PHOTO = './sky-photo.jpg';
+
 const introInput = document.getElementById('intro-photo-input');
 const introPreview = document.getElementById('intro-photo-preview');
-const introSlot = introInput ? introInput.closest('.intro-slot') : null;
+const introSlot = introInput
+  ? introInput.closest('.intro-slot')
+  : document.querySelector('.intro-slot');
+
+if (introPreview && introSlot) {
+  const activatePhoto = () => {
+    introSlot.classList.add('has-image');
+  };
+
+  introPreview.addEventListener('load', activatePhoto);
+  introPreview.addEventListener('error', () => {
+    // Only drop back to placeholder if neither default photo nor uploaded photo loaded
+    if (!introPreview.src || introPreview.src.startsWith('data:')) {
+      introSlot.classList.remove('has-image');
+    } else {
+      introSlot.classList.remove('has-image');
+    }
+  });
+
+  if (!introPreview.getAttribute('src')) {
+    introPreview.src = DEFAULT_SKY_PHOTO;
+  }
+
+  if (introPreview.complete && introPreview.naturalWidth > 0) {
+    activatePhoto();
+  }
+}
 
 if (introInput && introPreview && introSlot) {
   introInput.addEventListener('change', (e) => {
@@ -352,7 +380,6 @@ async function loadRawCatalogue() {
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Pre-render the base sky texture used by Hero, Chapter 01, and Chapter 04
     const skyCache = document.createElement('canvas');
     skyCache.width = W * dpr;
     skyCache.height = H * dpr;
@@ -464,8 +491,6 @@ async function loadRawCatalogue() {
       const heroCtx = heroCanvas.getContext('2d');
       heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // Zoom into the centre of the starfield so the rectangular crop stays
-      // well inside the circular star disc even when panning around the edges.
       const heroZoom = (HERO_W / (discRadius * 1.18)) * 1.12;
       const maxExploreX = Math.max(24, discRadius * heroZoom * 0.24);
       const maxExploreY = Math.max(24, discRadius * heroZoom * 0.24);
@@ -494,10 +519,8 @@ async function loadRawCatalogue() {
         heroCtx.scale(heroZoom, heroZoom);
         heroCtx.translate(-cx, -cy);
 
-        // Soft nebular clouds from skyCache without clipping harshly
         heroCtx.drawImage(skyCache, 0, 0, W, H);
 
-        // Spectral halos
         heroCtx.save();
         heroCtx.globalCompositeOperation = 'lighter';
         for (const star of stars) {
@@ -527,7 +550,6 @@ async function loadRawCatalogue() {
         }
         heroCtx.restore();
 
-        // Star cores
         for (const star of stars) {
           const alpha = star.coreAlpha;
           if (alpha <= 0.005 || star.radius <= 0.1) continue;
@@ -549,7 +571,6 @@ async function loadRawCatalogue() {
 
         heroCtx.restore();
 
-        // Subtle lower-half vignette for crisp title readability
         const lowerShade = heroCtx.createLinearGradient(
           0,
           HERO_H * 0.42,
@@ -610,7 +631,6 @@ async function loadRawCatalogue() {
         startHeroPan();
       });
 
-      // Lower-half title & subtitle overlay (static on scroll)
       const heroCopy = document.createElement('div');
       heroCopy.className = 'hero-lower-copy';
       heroCopy.style.cssText = [
@@ -659,6 +679,7 @@ async function loadRawCatalogue() {
       heroHost.replaceChildren(heroCanvas, heroCopy);
     }
 
+    // Slower, consistent scroll pacing for Chapter 01 cards
     let cursor = 0;
     const addSeg = (name, len) => {
       const seg = { name, start: cursor, end: cursor + len, len };
@@ -666,14 +687,14 @@ async function loadRawCatalogue() {
       return seg;
     };
 
-    addSeg('fitEmpty', 360);
-    const card1Seg = addSeg('card1', 860);
-    addSeg('gap1', 720);
-    const card2Seg = addSeg('card2', 860);
-    const apparentSeg = addSeg('apparentScale', 780);
-    const card3Seg = addSeg('card3', 900);
-    const absoluteSeg = addSeg('absoluteScale', 780);
-    addSeg('postBuffer', 520);
+    addSeg('fitEmpty', 480);
+    const card1Seg = addSeg('card1', 1450);
+    addSeg('gap1', 900);
+    const card2Seg = addSeg('card2', 1450);
+    const apparentSeg = addSeg('apparentScale', 1050);
+    const card3Seg = addSeg('card3', 1450);
+    const absoluteSeg = addSeg('absoluteScale', 1050);
+    addSeg('postBuffer', 700);
     const scrollRange = cursor;
 
     const container = document.createElement('div');
@@ -1392,21 +1413,28 @@ async function loadRawCatalogue() {
       ctx.restore();
     }
 
+    const cardSmoothedP = new Map();
     function updateCards(scrollY, stageHeight) {
       for (const { cfg, el: cardEl } of cardEls.values()) {
-        const p = clamp((scrollY - cfg.seg.start) / cfg.seg.len, 0, 1);
+        const rawP = clamp((scrollY - cfg.seg.start) / cfg.seg.len, 0, 1);
+        const prevP = cardSmoothedP.has(cfg.id)
+          ? cardSmoothedP.get(cfg.id)
+          : rawP;
+        const p = Math.abs(rawP - prevP) < 0.0005 ? rawP : lerp(prevP, rawP, 0.22);
+        cardSmoothedP.set(cfg.id, p);
+
         const cardH = cardEl.offsetHeight || 300;
         const centerY = Math.max(24, (stageHeight - cardH) / 2);
         let y;
-        if (p < 0.28) {
-          y = lerp(stageHeight + 30, centerY, smooth(p / 0.28));
-        } else if (p <= 0.72) {
+        if (p < 0.34) {
+          y = lerp(stageHeight + 30, centerY, smooth(p / 0.34));
+        } else if (p <= 0.66) {
           y = centerY;
         } else {
-          y = lerp(centerY, -cardH - 30, smooth((p - 0.72) / 0.28));
+          y = lerp(centerY, -cardH - 30, smooth((p - 0.66) / 0.34));
         }
         const active = p > 0 && p < 1;
-        const opacity = active ? Math.min(1, p / 0.14, (1 - p) / 0.14) : 0;
+        const opacity = active ? Math.min(1, p / 0.16, (1 - p) / 0.16) : 0;
         cardEl.style.opacity = active ? opacity.toFixed(3) : '0';
         cardEl.style.pointerEvents = active && opacity > 0.2 ? 'auto' : 'none';
         cardEl.style.transform = `translate3d(-50%, ${y.toFixed(1)}px, 0)`;
@@ -1631,9 +1659,11 @@ async function loadRawCatalogue() {
           {
             x: sourceX,
             y: 38,
-            'font-family': '"Arvo", Georgia, serif',
-            'font-size': 24,
+            'font-family': 'Arvo, Georgia, serif',
+            'font-size': '24',
+            'font-weight': '400',
             fill: '#171717',
+            style: "font-family:'Arvo',Georgia,serif;font-size:24px;",
           },
           'Apparent magnitude (Top 50)'
         )
@@ -1645,9 +1675,11 @@ async function loadRawCatalogue() {
             x: targetX,
             y: 38,
             'text-anchor': 'end',
-            'font-family': '"Arvo", Georgia, serif',
-            'font-size': 24,
+            'font-family': 'Arvo, Georgia, serif',
+            'font-size': '24',
+            'font-weight': '400',
             fill: '#171717',
+            style: "font-family:'Arvo',Georgia,serif;font-size:24px;",
           },
           'Absolute magnitude (Top 50)'
         )
@@ -2965,7 +2997,6 @@ async function loadRawCatalogue() {
           );
         }
 
-        // Tangent-plane projection around patch centroid (ra0, dec0)
         let sinSum = 0;
         let cosSum = 0;
         let decSum = 0;
@@ -3040,7 +3071,6 @@ async function loadRawCatalogue() {
           sortedDists[sortedDists.length - 1] ??
           1000;
 
-        // Taller vertical range with dynamic height gradient across distances
         const heightScale = d3
           .scalePow()
           .exponent(0.45)
@@ -3048,7 +3078,6 @@ async function loadRawCatalogue() {
           .range([0.15, 10.4])
           .clamp(true);
 
-        // Point size driven by absolute_g_mag_uncorrected (brighter = lower mag = larger size)
         const validAbsMags = coneStarsRaw
           .map((d) => d.absMag)
           .filter(Number.isFinite)
@@ -3134,7 +3163,6 @@ async function loadRawCatalogue() {
           });
         }
 
-        // 3D Coordinate Frame (floor grid, back walls, axis ticks & labels)
         const coordGroup = new THREE.Group();
         const boxHalf = discRadius;
         const boxTop = heightScale(Math.max(100, maxDist));
@@ -3228,7 +3256,6 @@ async function loadRawCatalogue() {
           return sprite;
         }
 
-        // Y Axis: Distance (pc)
         const distTicks = [0, 0.25, 0.5, 0.75, 1.0].map((f) =>
           Math.round(f * Math.max(100, maxDist))
         );
@@ -3260,7 +3287,6 @@ async function loadRawCatalogue() {
         yAxisTitle.position.set(-boxHalf - 1.25, boxTop + 0.55, -boxHalf);
         coordGroup.add(yAxisTitle);
 
-        // X Axis: Projected RA offset from patch centre (degrees)
         const xDegPerUnit =
           discScale > 0 ? Math.atan(1 / discScale) * (180 / Math.PI) : 1;
         const xTicks = [-6, -3, 0, 3, 6];
@@ -3293,7 +3319,6 @@ async function loadRawCatalogue() {
         xAxisTitle.position.set(0, 0.08, boxHalf + 1.35);
         coordGroup.add(xAxisTitle);
 
-        // Z Axis: Projected Dec offset from patch centre (degrees)
         const zTicks = [-6, -3, 0, 3, 6];
         for (const zv of zTicks) {
           if (Math.abs(zv) > boxHalf) continue;
@@ -3332,7 +3357,6 @@ async function loadRawCatalogue() {
         );
         scene.add(coordGroup);
 
-        // Plain circular star points sized by absolute_g_mag_uncorrected
         const ptPositions = new Float32Array(starPositions.length * 3);
         const ptColors = new Float32Array(starPositions.length * 3);
         const ptSizes = new Float32Array(starPositions.length);
@@ -3393,7 +3417,6 @@ async function loadRawCatalogue() {
         const starPoints = new THREE.Points(pointsGeo, pointsMat);
         scene.add(starPoints);
 
-        // Plain white border ring around active/snapped star
         const hoverBorderGeo = new THREE.RingGeometry(0.84, 1.0, 32);
         const hoverBorderMat = new THREE.MeshBasicMaterial({
           color: '#ffffff',
@@ -3407,7 +3430,6 @@ async function loadRawCatalogue() {
         hoverBorderMesh.renderOrder = 999;
         scene.add(hoverBorderMesh);
 
-        // White background + dark text hovercard matching earlier chapters
         const ch3Tooltip = d3
           .select(document.body)
           .append('div')
@@ -4256,7 +4278,7 @@ async function loadRawCatalogue() {
 
         function animateCone() {
           requestAnimationFrame(animateCone);
-          smoothedProgress += (targetProgress - smoothedProgress) * 0.08;
+          smoothedProgress += (targetProgress - smoothedProgress) * 0.05;
           updateTunnel(smoothedProgress);
           renderer.render(scene, camera);
         }
@@ -4309,8 +4331,6 @@ async function loadRawCatalogue() {
           constellationGroups.get(constellation).push(star);
         }
 
-        // Build convex hull (with slight outward padding) per constellation
-        // to act as its region boundary in projected sky coordinates.
         function computePaddedHull(pts, pad = 16) {
           if (!pts || pts.length < 3) return null;
           const cross = (o, a, b) =>
@@ -4408,7 +4428,7 @@ async function loadRawCatalogue() {
         const ch4ScrollSection = document.createElement('div');
         ch4ScrollSection.className = 'ch4-starfield-scrolly';
         ch4ScrollSection.style.cssText =
-          'position:relative;width:100%;height:260vh;background:#FFFFFF;';
+          'position:relative;width:100%;height:420vh;background:#FFFFFF;';
 
         const ch4Sticky = document.createElement('div');
         ch4Sticky.className = 'ch4-starfield-sticky';
@@ -4425,7 +4445,6 @@ async function loadRawCatalogue() {
           'background:#FFFFFF',
         ].join(';');
 
-        // Top-right Reset Starfield button (white background, black text)
         const ch4ResetBtn = document.createElement('button');
         ch4ResetBtn.type = 'button';
         ch4ResetBtn.className = 'ch4-reset-starfield-btn';
@@ -4480,7 +4499,6 @@ async function loadRawCatalogue() {
         ch4LineCanvas.style.pointerEvents = 'none';
         ch4Disc.append(ch4BaseCanvas, ch4SelectionCanvas, ch4LineCanvas);
 
-        // SVG overlay for snapping white border ring around hovered/selected star
         const ch4SnapSvg = el('svg', {
           viewBox: `0 0 ${W} ${H}`,
           preserveAspectRatio: 'xMidYMid meet',
@@ -4663,7 +4681,6 @@ async function loadRawCatalogue() {
           });
         }
 
-        // Spatial Delaunay triangulation for magnetic snapping to the nearest star
         const ch4ValidStars = allStars.filter(
           (s) => Number.isFinite(s.x) && Number.isFinite(s.y)
         );
@@ -4696,7 +4713,6 @@ async function loadRawCatalogue() {
             return;
           }
 
-          // Snap the white border ring cleanly onto the selected/hovered star
           ch4SnapRing.setAttribute('cx', String(star.x));
           ch4SnapRing.setAttribute('cy', String(star.y));
           ch4SnapRing.setAttribute(
@@ -4722,7 +4738,6 @@ async function loadRawCatalogue() {
           ch4Tooltip.dataset.pinned = pinned ? 'true' : 'false';
           ch4Tooltip.style.display = 'block';
 
-          // Anchor tooltip relative to the snapped star coordinates
           const rect = ch4Disc.getBoundingClientRect();
           const left = ch4Clamp(
             (star.x / W) * rect.width + 16,
@@ -4747,8 +4762,6 @@ async function loadRawCatalogue() {
           ctx.closePath();
         }
 
-        // Darken everything outside the selected constellation boundary and
-        // highlight its boundary outline without adding extra stars.
         function drawChapter04Selection() {
           ch4SelectionCtx.clearRect(0, 0, W, H);
           if (!ch4ActiveConstellation) return;
@@ -4844,6 +4857,8 @@ async function loadRawCatalogue() {
         drawChapter04Constellations();
 
         let ch4Raf = null;
+        let ch4SmoothedCardP = null;
+
         function syncChapter04Starfield() {
           ch4Raf = null;
           const rect = ch4ScrollSection.getBoundingClientRect();
@@ -4853,16 +4868,22 @@ async function loadRawCatalogue() {
           );
           const progress = ch4Clamp(-rect.top / maxScroll, 0, 1);
 
-          const cardProgress = ch4Clamp(progress / 0.52, 0, 1);
+          const rawCardProgress = ch4Clamp((progress - 0.04) / 0.62, 0, 1);
+          const cardProgress =
+            ch4SmoothedCardP == null
+              ? rawCardProgress
+              : lerp(ch4SmoothedCardP, rawCardProgress, 0.24);
+          ch4SmoothedCardP = cardProgress;
+
           const cardHeight = ch4Card.offsetHeight || 210;
           const stageHeight = ch4Sticky.clientHeight || window.innerHeight;
           const centerY = Math.max(24, (stageHeight - cardHeight) / 2);
           let cardY;
-          if (cardProgress < 0.32) {
+          if (cardProgress < 0.34) {
             cardY =
               centerY +
               (stageHeight + 30 - centerY) *
-                (1 - ch4Smooth(cardProgress / 0.32));
+                (1 - ch4Smooth(cardProgress / 0.34));
           } else if (cardProgress < 0.66) {
             cardY = centerY;
           } else {
@@ -4871,12 +4892,12 @@ async function loadRawCatalogue() {
           }
           const cardVisible = cardProgress > 0.015 && cardProgress < 1;
           const cardOpacity = cardVisible
-            ? Math.min(1, cardProgress / 0.12, (1 - cardProgress) / 0.16)
+            ? Math.min(1, cardProgress / 0.14, (1 - cardProgress) / 0.16)
             : 0;
           ch4Card.style.opacity = String(ch4Clamp(cardOpacity, 0, 1));
           ch4Card.style.transform = `translate3d(-50%,${cardY.toFixed(1)}px,0)`;
 
-          const lineReveal = ch4Smooth((progress - 0.56) / 0.12);
+          const lineReveal = ch4Smooth((progress - 0.62) / 0.16);
           ch4LineCanvas.style.opacity = String(lineReveal);
         }
 
@@ -4925,59 +4946,48 @@ async function loadRawCatalogue() {
           const brightest = [...members]
             .filter((d) => d.hasApparent)
             .sort((a, b) => a.mag - b.mag)[0];
-          const meta = brightest ? ch4StarMeta.get(brightest.id) : null;
           const item = document.createElement('button');
           item.type = 'button';
           item.className = 'ch4-constellation-item';
           item.setAttribute('aria-pressed', 'false');
-          const strip = document.createElement('span');
-          strip.className = 'ch4-constellation-item__label';
-          strip.textContent = name;
+
+          const label = document.createElement('span');
+          label.className = 'ch4-constellation-item__label';
+          label.textContent = name;
+
           const details = document.createElement('span');
           details.className = 'ch4-constellation-item__details';
-          details.textContent = `${members.length.toLocaleString(
-            'en-IN'
-          )} mapped stars${meta ? ` · brightest: ${meta.name}` : ''}`;
-          item.append(strip, details);
+          details.textContent = brightest
+            ? `${members.length} stars · Brightest: ${
+                brightest.name || `Gaia DR3 ${brightest.id}`
+              }`
+            : `${members.length} stars`;
+
+          item.append(label, details);
           item.addEventListener('click', () => {
-            const alreadyActive = ch4ActiveConstellation === name;
-            ch4ActiveConstellation = alreadyActive ? null : name;
-            ch4MatrixGrid
-              .querySelectorAll('.ch4-constellation-item')
-              .forEach((el) => {
-                const active = !alreadyActive && el === item;
-                el.classList.toggle('is-active', active);
-                el.setAttribute('aria-pressed', String(active));
-              });
-            drawChapter04Selection();
-            if (!alreadyActive) {
-              const trackTop =
-                ch4ScrollSection.getBoundingClientRect().top + window.scrollY;
-              const scrollable =
-                ch4ScrollSection.offsetHeight - window.innerHeight;
-              window.scrollTo({
-                top: trackTop + scrollable * 0.56,
-                behavior: 'smooth',
-              });
+            const willActivate = ch4ActiveConstellation !== name;
+            resetChapter04Starfield();
+            if (willActivate) {
+              ch4ActiveConstellation = name;
+              item.classList.add('is-active');
+              item.setAttribute('aria-pressed', 'true');
+              drawChapter04Selection();
             }
           });
           ch4MatrixGrid.appendChild(item);
         }
+
         ch4Matrix.appendChild(ch4MatrixGrid);
         ch4Mount.appendChild(ch4Matrix);
       } catch (ch4Err) {
-        console.error('Chapter 04 starfield error:', ch4Err);
-        ch4Mount.textContent = `Chapter 04 starfield error: ${
-          ch4Err.message || String(ch4Err)
-        }`;
+        console.error('Chapter 04 error:', ch4Err);
+        ch4Mount.innerHTML = `<div style="padding:48px 24px;color:#fca5a5;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 04 render error: ${
+          ch4Err && ch4Err.message ? ch4Err.message : String(ch4Err)
+        }</div>`;
       }
     }
   } catch (err) {
-    console.error('Catalogue error:', err);
-    if (status && status.isConnected) {
-      status.style.color = '#b91c1c';
-      status.textContent =
-        'Error: ' + (err && err.message ? err.message : String(err));
-    }
+    status.textContent =
+      err && err.message ? err.message : 'Unable to render starfield.';
   }
 })();
