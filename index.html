@@ -13,69 +13,75 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    
     <main class="page">
       <section class="intro-block" aria-label="Introduction">
-      <div class="intro-copy">
-        <p>
-          We look up at the night sky and see a seemingly permanent ceiling of silver points. Some are familiar enough to have names. Others pass unnoticed, indistinguishable from the thousands surrounding them.
-        </p>
-        <p>
-          But a photograph of the night sky holds more than what meets the eye. Each point of light is a distant object with its own identity, physical properties and place in space. The light reaching us has travelled across enormous distances, carrying traces of the star it came from and the conditions under which it was emitted.
-        </p>
-        <p>
-          On 12 November 2026, at 7:40 PM, beneath the forest canopy of Ganeshgudi in Karnataka's Western Ghats, a DSLR shutter opened for 30 seconds.
-        </p>
-        <p>
-          For half a minute, the camera gathered light from a small region of the sky. Photons that had been travelling for years, decades and potentially centuries converged on a silicon sensor, turning an immense stretch of space into a single image.
-        </p>
-        <p>
-          The result looks deceptively simple.
-        </p>
-      </div>
-    
-      <div class="intro-gap-96"></div>
-    
-      <div class="intro-media-wrap">
-        <label class="intro-slot" for="intro-photo-input" title="Choose an image from your computer">
-          <input
-            id="intro-photo-input"
-            type="file"
-            accept="image/*"
-            class="intro-file-input"
-          />
-          <img id="intro-photo-preview" class="intro-photo-img" alt="Night sky photograph" />
-          <div id="intro-photo-placeholder" class="intro-placeholder">
-            <svg
-              class="intro-placeholder-icon"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <rect
-                x="10"
-                y="12"
-                width="44"
-                height="40"
-                rx="6"
-                stroke="currentColor"
-                stroke-width="3.5"
-              />
-              <circle cx="41" cy="25" r="4.5" stroke="currentColor" stroke-width="3.5" />
-              <path
-                d="M14 45L27 32L37 42L43 36L50 45"
-                stroke="currentColor"
-                stroke-width="3.5"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span class="intro-placeholder-text">Click to embed image (2:3)</span>
-          </div>
-        </label>
-      </div>
-    
+        <div class="intro-copy">
+          <p>
+            We look up at the night sky and see a seemingly permanent ceiling of silver points. Some are familiar enough to have names. Others pass unnoticed, indistinguishable from the thousands surrounding them.
+          </p>
+          <p>
+            But a photograph of the night sky holds more than what meets the eye. Each point of light is a distant object with its own identity, physical properties and place in space. The light reaching us has travelled across enormous distances, carrying traces of the star it came from and the conditions under which it was emitted.
+          </p>
+          <p>
+            On 12 November 2026, at 7:40 PM, beneath the forest canopy of Ganeshgudi in Karnataka's Western Ghats, a DSLR shutter opened for 30 seconds.
+          </p>
+          <p>
+            For half a minute, the camera gathered light from a small region of the sky. Photons that had been travelling for years, decades and potentially centuries converged on a silicon sensor, turning an immense stretch of space into a single image.
+          </p>
+          <p>
+            The result looks deceptively simple.
+          </p>
+        </div>
+
+        <div class="intro-gap-96"></div>
+
+        <div class="intro-media-wrap">
+          <label class="intro-slot has-image" for="intro-photo-input" title="Choose an image from your computer">
+            <input
+              id="intro-photo-input"
+              type="file"
+              accept="image/*"
+              class="intro-file-input"
+            />
+            <img
+              id="intro-photo-preview"
+              class="intro-photo-img"
+              src="./ganeshgudi-sky.jpg"
+              alt="30-second night sky photograph from Ganeshgudi"
+              loading="eager"
+              onerror="this.removeAttribute('src'); this.closest('.intro-slot')?.classList.remove('has-image');"
+            />
+            <div id="intro-photo-placeholder" class="intro-placeholder">
+              <svg
+                class="intro-placeholder-icon"
+                viewBox="0 0 64 64"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <rect
+                  x="10"
+                  y="12"
+                  width="44"
+                  height="40"
+                  rx="6"
+                  stroke="currentColor"
+                  stroke-width="3.5"
+                />
+                <circle cx="41" cy="25" r="4.5" stroke="currentColor" stroke-width="3.5" />
+                <path
+                  d="M14 45L27 32L37 42L43 36L50 45"
+                  stroke="currentColor"
+                  stroke-width="3.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              <span class="intro-placeholder-text">Click to embed image (2:3)</span>
+            </div>
+          </label>
+        </div>
+        
       <div class="intro-gap-96"></div>
     
       <div class="intro-copy">
