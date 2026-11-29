@@ -49,7 +49,6 @@
               src="./sky-photo.jpg"
               alt="30-second night sky photograph from Ganeshgudi"
               loading="eager"
-              onerror="this.removeAttribute('src'); this.closest('.intro-slot')?.classList.remove('has-image');"
             />
             <div id="intro-photo-placeholder" class="intro-placeholder">
               <svg
@@ -81,22 +80,23 @@
             </div>
           </label>
         </div>
-        
-      <div class="intro-gap-96"></div>
-    
-      <div class="intro-copy">
-        <p>
-          At first glance, it is an ordinary photograph of the stars. But hidden within it are thousands of individual stories waiting to be traced.
-        </p>
-        <p>
-          This project begins with one photograph and follows these questions outward. Using astronomical catalogues, stellar measurements and the ways humans have interpreted the night sky, we will peel back the layers of the image, moving from points of light to individual stars, from apparent brightness to physical properties, and from a flat photograph to a view of the space and time behind it.
-        </p>
-      </div>
-    
-      <div class="intro-gap-96"></div>
-    
-      <hr class="intro-divider" />
-    </section>
+
+        <div class="intro-gap-96"></div>
+
+        <div class="intro-copy">
+          <p>
+            At first glance, it is an ordinary photograph of the stars. But hidden within it are thousands of individual stories waiting to be traced.
+          </p>
+          <p>
+            This project begins with one photograph and follows these questions outward. Using astronomical catalogues, stellar measurements and the ways humans have interpreted the night sky, we will peel back the layers of the image, moving from points of light to individual stars, from apparent brightness to physical properties, and from a flat photograph to a view of the space and time behind it.
+          </p>
+        </div>
+
+        <div class="intro-gap-96"></div>
+
+        <hr class="intro-divider" />
+      </section>
+
       <header class="chapter-header">
         <div class="chapter-main">
           <span class="chapter-num">01</span>
@@ -188,7 +188,7 @@
           which means our everyday sense of brightness is tangled up with cosmic
           geography.
         </p>
-       </section>
+      </section>
 
       <hr class="chapter-divider" />
 
@@ -248,8 +248,9 @@
         data-chart-subtitle="Distribution of effective temperature estimates across stars in the catalogue."
       ></div>
 
-      <p class="chapter-two-placeholder">Most stars in this patch cluster in the cooler-to-moderate temperatures, around 4k to 7k, with a sharp peak just under 5k K and a smaller bump near 10k K, while hot stars above 12k–15k thin out into a long tail. That shape reflects both how stars form and how long they last: moderate and lower temperature stars burn fuel slowly and stick around, whereas scorching-hot stars are rare and short-lived.
-        .</p>
+      <p class="chapter-two-placeholder">
+        Most stars in this patch cluster in the cooler-to-moderate temperatures, around 4k to 7k, with a sharp peak just under 5k K and a smaller bump near 10k K, while hot stars above 12k–15k thin out into a long tail. That shape reflects both how stars form and how long they last: moderate and lower temperature stars burn fuel slowly and stick around, whereas scorching-hot stars are rare and short-lived.
+      </p>
 
       <section
         id="hr-scrolly"
@@ -356,7 +357,7 @@
       <div id="ch2-data-notes" class="ch2-notes-slot"></div>
 
       <p class="chapter-two-placeholder ch2-placeholder-post-notes">
-      Comparing brightness against temperature, colour, and magnitude turns a flat field of pinpricks into a population with clear life stages and histories. Instead of treating every point of light as equivalent, you start reading the sky as a cross-section of stellar evolution frozen in a single exposure.
+        Comparing brightness against temperature, colour, and magnitude turns a flat field of pinpricks into a population with clear life stages and histories. Instead of treating every point of light as equivalent, you start reading the sky as a cross-section of stellar evolution frozen in a single exposure.
       </p>
 
       <hr class="chapter-divider" />
@@ -441,7 +442,6 @@
         </div>
       </section>
 
-      <!-- Post-3D Body Copy (96px after graph) -->
       <section class="ch3-post-body" aria-label="Lookback time explanation">
         <div class="ch3-post-body__inner">
           <div class="ch3-post-body__main">
@@ -457,105 +457,100 @@
               We can use these distances to place the stars along a timeline according to when the light
               we are observing was emitted.
             </p>
-             <p>
-            Imagine looking into a circular tunnel that extends away from the moment the photograph was taken.
-            The nearest section represents light that travelled for a relatively short time. As the cone extends backwards, it reaches light that has been travelling for longer periods.
+            <p>
+              Imagine looking into a circular tunnel that extends away from the moment the photograph was taken.
+              The nearest section represents light that travelled for a relatively short time. As the cone extends backwards, it reaches light that has been travelling for longer periods.
             </p>
             <p>
-            Each star is positioned according to its estimated light-travel time.
+              Each star is positioned according to its estimated light-travel time.
             </p>
           </div>
         </div>
       </section>
 
-     <!-- 2nd Interactive Element: Concentric Light-Cone Timeline (96px after body) -->
-    <section
-    
-    id="ch3-lookback-cone"
-    class="ch3-lookback-section"
-    aria-label="Light-cone timeline scroller"
-  >
-    
-    <div class="ch3-lookback-sticky">
-      <div class="ch3-lookback-frame">
-        <canvas id="ch3-lookback-canvas"></canvas>
-        <svg id="ch3-leader-svg" class="ch3-leader-svg" aria-hidden="true"></svg>
-        <div id="ch3-callout-layer" class="ch3-callout-layer"></div>
+      <section
+        id="ch3-lookback-cone"
+        class="ch3-lookback-section"
+        aria-label="Light-cone timeline scroller"
+      >
+        <div class="ch3-lookback-sticky">
+          <div class="ch3-lookback-frame">
+            <canvas id="ch3-lookback-canvas"></canvas>
+            <svg id="ch3-leader-svg" class="ch3-leader-svg" aria-hidden="true"></svg>
+            <div id="ch3-callout-layer" class="ch3-callout-layer"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="post-tunnel-block">
+        <div class="post-tunnel-gap-96"></div>
+        <div class="post-tunnel-copy">
+          <p>
+            The universe functions in constant latency. Some of the light began travelling relatively recently. Other photons have been on their way for centuries or longer.
+          </p>
+          <p>
+            The camera recorded them all within the same thirty-second exposure, bringing different periods of cosmic history together in one frame.
+            What looked like a single moment was, in fact, a meeting point for many different pasts.
+          </p>
+        </div>
+        <div class="post-tunnel-gap-96"></div>
+        <hr class="post-tunnel-divider" />
       </div>
-    </div>
-  </section>
 
-    <div class="post-tunnel-block">
-    <div class="post-tunnel-gap-96"></div>
-    <div class="post-tunnel-copy">
-      <p>
-        The universe functions in constant latency. Some of the light began travelling relatively recently. Other photons have been on their way for centuries or longer.
-      </p>
-      <p>
-        The camera recorded them all within the same thirty-second exposure, bringing different periods of cosmic history together in one frame.
-        What looked like a single moment was, in fact, a meeting point for many different pasts.
-      </p>
-    </div>
-    <div class="post-tunnel-gap-96"></div>
-    <hr class="post-tunnel-divider" />
-  </div>
+      <section class="ch4-chapter" aria-labelledby="ch4-heading">
+        <header class="ch4-header">
+          <div class="ch4-num">04</div>
+          <h2 id="ch4-heading" class="ch4-title">The Shapes We See</h2>
+        </header>
 
-  <section class="ch4-chapter" aria-labelledby="ch4-heading">
-  <header class="ch4-header">
-    <div class="ch4-num">04</div>
-    <h2 id="ch4-heading" class="ch4-title">The Shapes We See</h2>
-  </header>
+        <div class="ch4-body">
+          <p>
+            People have been looking at the stars for as long as there have been people to look. Long before anyone had a telescope, a star catalogue or a camera, the night sky was already full of stories.
+          </p>
+          <p>
+            Some people saw animals. Others saw hunters, boats, tools, gods and mythical creatures. These patterns helped people navigate, mark the seasons, organise calendars and pass stories from one generation to the next.
+          </p>
+          <p>
+            The stars themselves didn't change, but the figures people found in them certainly did.
+          </p>
+        </div>
 
-  <div class="ch4-body">
-    <p>
-      People have been looking at the stars for as long as there have been people to look. Long before anyone had a telescope, a star catalogue or a camera, the night sky was already full of stories.
-    </p>
-    <p>
-      Some people saw animals. Others saw hunters, boats, tools, gods and mythical creatures. These patterns helped people navigate, mark the seasons, organise calendars and pass stories from one generation to the next.
-    </p>
-    <p>
-      The stars themselves didn't change, but the figures people found in them certainly did.
-    </p>
-  </div>
+        <div class="ch4-gap-96"></div>
 
-  <div class="ch4-gap-96"></div>
+        <div id="ch4-starfield-mount" class="ch4-starfield-mount"></div>
+      </section>
 
-  <div id="ch4-starfield-mount" class="ch4-starfield-mount"></div>
-</section>
+      <div class="ch4-gap-96"></div>
 
-<!-- Insert immediately after the existing #ch4-starfield-mount closing div. -->
-<div class="ch4-gap-96"></div>
+      <section class="ch4-body ch4-editorial-copy">
+        <p>Astronomy provides increasingly precise ways to measure the universe.</p>
+        <p>It allows us to describe stellar positions, distances, temperatures and motions using shared mathematical systems.</p>
+        <p>But measurement does not erase interpretation. The official constellation boundaries are a scientific convention. The stick figures are visual conventions. Cultural star traditions carry their own histories and meanings.</p>
+        <p>These systems do not need to compete. They reveal different ways of relating to the same sky. The stars remain physically independent of the patterns we draw between them.</p>
+        <p>Yet those patterns continue to influence how humans navigate, remember, imagine and understand the universe.</p>
+      </section>
 
-<section class="ch4-body ch4-editorial-copy">
-  <p>Astronomy provides increasingly precise ways to measure the universe.</p>
-  <p>It allows us to describe stellar positions, distances, temperatures and motions using shared mathematical systems.</p>
-  <p>But measurement does not erase interpretation. The official constellation boundaries are a scientific convention. The stick figures are visual conventions. Cultural star traditions carry their own histories and meanings.</p>
-  <p>These systems do not need to compete. They reveal different ways of relating to the same sky. The stars remain physically independent of the patterns we draw between them.</p>
-  <p>Yet those patterns continue to influence how humans navigate, remember, imagine and understand the universe.</p>
-</section>
+      <div class="ch4-gap-96"></div>
+      <div class="ch4-divider"></div>
+      <div class="ch4-gap-96"></div>
 
-<div class="ch4-gap-96"></div>
-<div class="ch4-divider"></div>
-<div class="ch4-gap-96"></div>
+      <section id="ch5-last-look" class="ch4-shapes-section">
+        <header class="ch4-chapter-heading">
+          <div class="ch4-chapter-number">05</div>
+          <h2>The Last Look</h2>
+        </header>
+        <div class="ch4-body">
+          <p>A quiet patch of forest in Ganeshgudi. A camera pointed upwards. Thirty seconds of light gathered beneath a November sky.</p>
+          <p>At first, the photograph seemed to contain nothing more than a scattering of stars.</p>
+          <p>But we have given those stars addresses. We have explored their colors, temperatures and brightness. We have pulled them apart by distance, watched them recede into three dimensions and traced the light back through time.</p>
+          <p>And then we have connected them again, not just with the lines of modern astronomy, but with the figures and stories people have found in the same sky.</p>
+          <p>The universe is enormous, and there is always more to discover. But even a small patch of sky, captured in thirty seconds, can open up an extraordinary number of questions for those who look up.</p>
+        </div>
+      </section>
 
-<section id="ch5-last-look" class="ch4-shapes-section">
-  <header class="ch4-chapter-heading">
-    <div class="ch4-chapter-number">05</div>
-    <h2>The Last Look</h2>
-  </header>
-  <div class="ch4-body">
-    <p>A quiet patch of forest in Ganeshgudi. A camera pointed upwards. Thirty seconds of light gathered beneath a November sky.</p>
-    <p>At first, the photograph seemed to contain nothing more than a scattering of stars.</p>
-    <p>But we have given those stars addresses. We have explored their colors, temperatures and brightness. We have pulled them apart by distance, watched them recede into three dimensions and traced the light back through time.</p>
-    <p>And then we have connected them again, not just with the lines of modern astronomy, but with the figures and stories people have found in the same sky.</p>
-    <p>The universe is enormous, and there is always more to discover. But even a small patch of sky, captured in thirty seconds, can open up an extraordinary number of questions for those who look up.</p>
-  </div>
-</section>
-
-<div class="ch4-gap-96"></div>
-<div class="ch5-fin-rule"><span>FIN</span></div>
-
-  </main>
+      <div class="ch4-gap-96"></div>
+      <div class="ch5-fin-rule"><span>FIN</span></div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
     <script type="importmap">
