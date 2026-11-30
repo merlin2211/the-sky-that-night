@@ -1,271 +1,59 @@
-import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
-import { OrbitControls } from 'https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-
-const CSV_PATHS = [
-  './the_sky_that_night_master_v6_luminosity.csv',
-  './the_sky_that_night_master_v6_luminosity (1).csv',
-  './stars.csv',
-];
-
-const DEFAULT_SKY_PHOTO = './sky-photo.jpg';
-
-const introInput = document.getElementById('intro-photo-input');
-const introPreview = document.getElementById('intro-photo-preview');
-const introSlot = introInput
-  ? introInput.closest('.intro-slot')
-  : document.querySelector('.intro-slot');
-
-if (introPreview && introSlot) {
-  const activatePhoto = () => {
-    introSlot.classList.add('has-image');
-  };
-
-  introPreview.addEventListener('load', activatePhoto);
-  introPreview.addEventListener('error', () => {
-    // Only drop back to placeholder if neither default photo nor uploaded photo loaded
-    if (!introPreview.src || introPreview.src.startsWith('data:')) {
-      introSlot.classList.remove('has-image');
-    } else {
-      introSlot.classList.remove('has-image');
-    }
-  });
-
-  if (!introPreview.getAttribute('src')) {
-    introPreview.src = DEFAULT_SKY_PHOTO;
-  }
-
-  if (introPreview.complete && introPreview.naturalWidth > 0) {
-    activatePhoto();
-  }
-}
-
-if (introInput && introPreview && introSlot) {
-  introInput.addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      introPreview.src = String(reader.result || '');
-      introSlot.classList.add('has-image');
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-const OUTSIDE_BG = '#FFFFFF';
-const GREY_STAR = [168, 174, 184];
-
-async function loadRawCatalogue() {
-  for (const path of CSV_PATHS) {
-    try {
-      const res = await fetch(encodeURI(path));
-      if (!res.ok) continue;
-      const text = await res.text();
-      if (text && (text.includes('ra') || text.includes('phot_g_mean_mag'))) {
-        return { text, rows: d3.csvParse(text) };
-      }
-    } catch (_) {}
-  }
-  throw new Error(
-    "CSV not found. Place 'the_sky_that_night_master_v6_luminosity.csv' or 'stars.csv' in the same folder as index.html."
-  );
-}
-
-(async function init() {
-  const mountEl = document.getElementById('app') || document.body;
-
-  const status = document.createElement('div');
-  status.style.cssText = `font:13px/1.5 Lato,Arial,sans-serif;color:#334155;padding:14px 16px;text-align:center;background:${OUTSIDE_BG};`;
-  status.textContent = 'Loading star catalogue...';
-  mountEl.replaceChildren(status);
+(async function () {
+  const status = document.getElementById('status');
 
   try {
-    const { rows } = await loadRawCatalogue();
+    // --------------------------------------------------
+    // UNIFIED PRUSSIAN DARK-MODE & BP−RP COLOUR SYSTEM
+    // --------------------------------------------------
+    const PRUSSIAN = {
+      bg: '#040E1E',
+      surface: '#091930',
+      surfaceElevated: '#0E2342',
+      surfaceCard: 'rgba(9, 25, 48, 0.95)',
+      borderSubtle: 'rgba(140, 224, 255, 0.18)',
+      borderStrong: 'rgba(140, 224, 255, 0.34)',
+      textPrimary: '#F1F5F9',
+      textSecondary: '#CBD5E1',
+      textMuted: '#94A3B8',
+      axisStroke: '#475569',
+      gridStroke: 'rgba(148, 163, 184, 0.16)',
+      missingRgb: [126, 139, 158],
+      missingHex: '#7E8B9E',
+      // Sampled from cover artwork, ordered from hottest/bluest (low BP-RP) to coolest/warmest (high BP-RP)
+      bprpStops: [
+        [-0.2, [140, 224, 255]], // #8CE0FF
+        [0.2, [56, 178, 232]],   // #38B2E8
+        [0.7, [180, 181, 220]],  // #B4B5DC
+        [1.3, [206, 122, 138]],  // #CE7A8A
+        [2.2, [232, 135, 56]],   // #E88738
+        [3.2, [247, 198, 40]],   // #F7C628
+      ],
+    };
+
+    const OUTSIDE_BG = PRUSSIAN.bg;
+    document.documentElement.style.backgroundColor = PRUSSIAN.bg;
+    document.body.style.backgroundColor = PRUSSIAN.bg;
+    document.body.style.color = PRUSSIAN.textPrimary;
 
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
     const lerp = (a, b, t) => a + (b - a) * t;
-    const smooth = (t) => {
-      t = clamp(t, 0, 1);
+    const smooth = (v) => {
+      const t = clamp(v, 0, 1);
       return t * t * (3 - 2 * t);
     };
 
-    const parseNum = (val) => {
-      if (val === '' || val == null) return NaN;
-      const n = Number(val);
-      return Number.isFinite(n) ? n : NaN;
-    };
-
-    const maxMag = 8.6;
-
-    const allStars = rows
-      .map((d) => {
-        const ra = parseNum(d.ra);
-        const dec = parseNum(d.dec);
-        const mag = parseNum(d.phot_g_mean_mag);
-        const absMag = parseNum(d.absolute_g_mag_uncorrected);
-        const bprp = parseNum(d.bp_rp);
-        return {
-          id: String(d.source_id || ''),
-          name: String(d.display_name || d.main_id || '').trim(),
-          ra,
-          dec,
-          mag,
-          absMag,
-          bprp,
-          hasApparent: Number.isFinite(mag),
-          hasAbsolute: Number.isFinite(absMag),
-          hasColour: Number.isFinite(bprp),
-        };
-      })
-      .filter(
-        (d) =>
-          Number.isFinite(d.ra) &&
-          Number.isFinite(d.dec) &&
-          (!d.hasApparent || d.mag <= maxMag)
-      );
-
-    if (!allStars.length) {
-      status.textContent = `Loaded ${rows.length} rows, but no valid ra/dec values matched.`;
-      return;
+    function parseNum(value) {
+      if (value == null) return NaN;
+      const trimmed = String(value).trim();
+      if (!trimmed) return NaN;
+      const num = Number(trimmed);
+      return Number.isFinite(num) ? num : NaN;
     }
 
-    let brightestStar = null;
-    let faintestStar = null;
-    for (const d of allStars) {
-      if (!d.hasApparent) continue;
-      if (!brightestStar || d.mag < brightestStar.mag) brightestStar = d;
-      if (!faintestStar || d.mag > faintestStar.mag) faintestStar = d;
-    }
-
-    function addBrightnessIndex(data, flagKey, magKey, outKey) {
-      const fluxes = data
-        .filter((d) => d[flagKey] && Number.isFinite(d[magKey]))
-        .map((d) => Math.pow(10, -0.4 * d[magKey]));
-
-      if (!fluxes.length) {
-        data.forEach((d) => (d[outKey] = null));
-        return;
-      }
-
-      const minF = Math.min(...fluxes);
-      const maxF = Math.max(...fluxes);
-      const span = maxF - minF || 1;
-
-      for (const d of data) {
-        if (!d[flagKey] || !Number.isFinite(d[magKey])) {
-          d[outKey] = null;
-        } else {
-          const f = Math.pow(10, -0.4 * d[magKey]);
-          d[outKey] = (100 * (f - minF)) / span;
-        }
-      }
-    }
-
-    addBrightnessIndex(allStars, 'hasApparent', 'mag', 'apparentIndex');
-    addBrightnessIndex(allStars, 'hasAbsolute', 'absMag', 'absoluteIndex');
-
-    const hostW = mountEl.clientWidth || window.innerWidth || 1100;
-    const hostH = window.innerHeight || 860;
-    const size = Math.max(520, Math.min(Math.max(hostW, hostH), 1160));
-    const W = size;
-    const H = size;
-    const cx = W / 2;
-    const cy = H / 2;
-    const discRadius = size * 0.445;
-    const topInset = cy - discRadius;
-
-    let sinSum = 0,
-      cosSum = 0,
-      decSum = 0;
-    for (const d of allStars) {
-      const raRad = (d.ra * Math.PI) / 180;
-      sinSum += Math.sin(raRad);
-      cosSum += Math.cos(raRad);
-      decSum += d.dec;
-    }
-
-    const ra0 = Math.atan2(sinSum / allStars.length, cosSum / allStars.length);
-    const dec0 = ((decSum / allStars.length) * Math.PI) / 180;
-
-    let minPx = Infinity,
-      maxPx = -Infinity,
-      minPy = Infinity,
-      maxPy = -Infinity;
-
-    for (const d of allStars) {
-      const ra = (d.ra * Math.PI) / 180;
-      const dec = (d.dec * Math.PI) / 180;
-      const dra = ra - ra0;
-      const cosc =
-        Math.sin(dec0) * Math.sin(dec) +
-        Math.cos(dec0) * Math.cos(dec) * Math.cos(dra);
-      const safeCosc =
-        Math.abs(cosc) < 1e-4 ? (cosc >= 0 ? 1e-4 : -1e-4) : cosc;
-
-      d.px = (Math.cos(dec) * Math.sin(dra)) / safeCosc;
-      d.py =
-        -(
-          Math.cos(dec0) * Math.sin(dec) -
-          Math.sin(dec0) * Math.cos(dec) * Math.cos(dra)
-        ) / safeCosc;
-
-      if (d.px < minPx) minPx = d.px;
-      if (d.px > maxPx) maxPx = d.px;
-      if (d.py < minPy) minPy = d.py;
-      if (d.py > maxPy) maxPy = d.py;
-    }
-
-    const midPx = (minPx + maxPx) * 0.5;
-    const midPy = (minPy + maxPy) * 0.5;
-
-    const centeredDists = allStars
-      .map((d) => {
-        d.cxRel = d.px - midPx;
-        d.cyRel = d.py - midPy;
-        return Math.hypot(d.cxRel, d.cyRel);
-      })
-      .sort((a, b) => a - b);
-
-    const pIdx = Math.min(
-      centeredDists.length - 1,
-      Math.max(0, Math.floor(centeredDists.length * 0.995))
-    );
-    const fitRadius =
-      centeredDists[pIdx] || centeredDists[centeredDists.length - 1] || 1;
-    const scale = (discRadius * 0.92) / fitRadius;
-
-    const hexToRgb = (hex) => {
-      const clean = hex.replace('#', '');
-      return [
-        parseInt(clean.slice(0, 2), 16),
-        parseInt(clean.slice(2, 4), 16),
-        parseInt(clean.slice(4, 6), 16),
-      ];
-    };
-
-    const origStops = [
-      [-0.35, hexToRgb('#A8CEFF')],
-      [0.25, hexToRgb('#CFE5FF')],
-      [0.75, hexToRgb('#E6ECF5')],
-      [1.35, hexToRgb('#F5E7C4')],
-      [2.2, hexToRgb('#EBC299')],
-      [3.2, hexToRgb('#DF9D7E')],
-    ];
-
-    const brightStops = [
-      [-0.3, hexToRgb('#5425C5')],
-      [0.2, hexToRgb('#45B9F2')],
-      [0.7, hexToRgb('#DFC49A')],
-      [1.3, hexToRgb('#F5CF42')],
-      [2.2, hexToRgb('#E88724')],
-      [3.6, hexToRgb('#B8330A')],
-    ];
-
-    function sampleStops(bprp, stops, fallback) {
-      if (!Number.isFinite(bprp)) return [...fallback];
-      if (bprp <= stops[0][0]) return [...stops[0][1]];
-      if (bprp >= stops[stops.length - 1][0])
-        return [...stops[stops.length - 1][1]];
+    function getBprpRgb(bprp) {
+      if (!Number.isFinite(bprp)) return PRUSSIAN.missingRgb;
+      const stops = PRUSSIAN.bprpStops;
+      if (bprp <= stops[0][0]) return stops[0][1];
       for (let i = 0; i < stops.length - 1; i++) {
         const [x0, c0] = stops[i];
         const [x1, c1] = stops[i + 1];
@@ -278,82 +66,176 @@ async function loadRawCatalogue() {
           ];
         }
       }
-      return [...stops[stops.length - 1][1]];
+      return stops[stops.length - 1][1];
     }
 
-    function getSoftSpectralRgb(bprp, hasColour, mag, hasApparent) {
-      if (!hasColour) return [...GREY_STAR];
-      const [r, g, b] = sampleStops(bprp, origStops, [224, 232, 242]);
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const magRef = hasApparent ? mag : 5.0;
-      const desat = clamp(0.42 + clamp((magRef - 1.5) / 6.5, 0, 0.28), 0, 0.75);
-      return [
-        Math.round(r + (lum - r) * desat),
-        Math.round(g + (lum - g) * desat),
-        Math.round(b + (lum - b) * desat),
-      ];
+    function getBprpCss(bprp) {
+      const [r, g, b] = getBprpRgb(bprp);
+      return `rgb(${r}, ${g}, ${b})`;
     }
 
-    function getBrightPlainRgb(bprp, hasColour) {
-      if (!hasColour) return [...GREY_STAR];
-      const [r, g, b] = sampleStops(bprp, brightStops, [223, 196, 154]);
-      const mid = (r + g + b) / 3;
-      const span = Math.max(r, g, b) - Math.min(r, g, b);
-      const boost = span < 65 ? 1.3 : 1.15;
-      return [
-        clamp(Math.round(mid + (r - mid) * boost), 0, 255),
-        clamp(Math.round(mid + (g - mid) * boost), 0, 255),
-        clamp(Math.round(mid + (b - mid) * boost), 0, 255),
-      ];
+    // --------------------------------------------------
+    // LOAD CATALOGUE DATA
+    // --------------------------------------------------
+    const mountEl =
+      document.getElementById('starfield-mount') ||
+      document.getElementById('app') ||
+      document.body;
+
+    const csvPath =
+      (mountEl && mountEl.dataset && mountEl.dataset.csv) ||
+      document.body.dataset.csv ||
+      'stars.csv';
+
+    const rows = await d3.csv(csvPath);
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error(`No star rows loaded from ${csvPath}`);
+    }
+
+    const size = 980;
+    const pad = 68;
+    const W = size;
+    const H = size;
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const discRadius = size * 0.5 - pad;
+    const topInset = 0;
+
+    // --------------------------------------------------
+    // TANGENT-PLANE ASTROMETRIC PROJECTION
+    // --------------------------------------------------
+    const rawStars = rows
+      .map((r, i) => {
+        const ra = parseNum(r.ra);
+        const dec = parseNum(r.dec);
+        const mag = parseNum(r.phot_g_mean_mag);
+        const absMag = parseNum(r.absolute_g_mag_uncorrected);
+        const bprp = parseNum(r.bp_rp);
+        return {
+          id: r.source_id != null ? String(r.source_id) : String(i),
+          name: String(r.display_name || r.main_id || '').trim() || null,
+          ra,
+          dec,
+          mag,
+          absMag,
+          bprp,
+          hasApparent: Number.isFinite(mag),
+          hasAbsolute: Number.isFinite(absMag),
+          hasColour: Number.isFinite(bprp),
+        };
+      })
+      .filter((d) => Number.isFinite(d.ra) && Number.isFinite(d.dec));
+
+    let sinSum = 0;
+    let cosSum = 0;
+    let decSum = 0;
+    for (const s of rawStars) {
+      const raRad = (s.ra * Math.PI) / 180;
+      sinSum += Math.sin(raRad);
+      cosSum += Math.cos(raRad);
+      decSum += s.dec;
+    }
+    const ra0 = Math.atan2(sinSum / rawStars.length, cosSum / rawStars.length);
+    const dec0 = ((decSum / rawStars.length) * Math.PI) / 180;
+
+    let minPx = Infinity;
+    let maxPx = -Infinity;
+    let minPy = Infinity;
+    let maxPy = -Infinity;
+
+    const projectedRaw = rawStars.map((s) => {
+      const ra = (s.ra * Math.PI) / 180;
+      const dec = (s.dec * Math.PI) / 180;
+      const dra = ra - ra0;
+      const cosc =
+        Math.sin(dec0) * Math.sin(dec) +
+        Math.cos(dec0) * Math.cos(dec) * Math.cos(dra);
+      const safeCosc =
+        Math.abs(cosc) < 1e-4 ? (cosc >= 0 ? 1e-4 : -1e-4) : cosc;
+      const px = (Math.cos(dec) * Math.sin(dra)) / safeCosc;
+      const py =
+        -(
+          Math.cos(dec0) * Math.sin(dec) -
+          Math.sin(dec0) * Math.cos(dec) * Math.cos(dra)
+        ) / safeCosc;
+
+      if (px < minPx) minPx = px;
+      if (px > maxPx) maxPx = px;
+      if (py < minPy) minPy = py;
+      if (py > maxPy) maxPy = py;
+      return { ...s, px, py };
+    });
+
+    const midPx = (minPx + maxPx) * 0.5;
+    const midPy = (minPy + maxPy) * 0.5;
+
+    const centeredRaw = projectedRaw.map((s) => {
+      const dx = s.px - midPx;
+      const dy = s.py - midPy;
+      return { ...s, dx, dy, rNorm: Math.hypot(dx, dy) };
+    });
+
+    const sortedR = centeredRaw.map((s) => s.rNorm).sort((a, b) => a - b);
+    const p995 =
+      sortedR[Math.min(sortedR.length - 1, Math.floor(sortedR.length * 0.995))] ||
+      sortedR[sortedR.length - 1] ||
+      1;
+    const skyScale = (discRadius * 0.96) / p995;
+
+    const apparentStars = centeredRaw
+      .filter((d) => d.hasApparent)
+      .sort((a, b) => a.mag - b.mag);
+    const absoluteStars = centeredRaw
+      .filter((d) => d.hasAbsolute)
+      .sort((a, b) => a.absMag - b.absMag);
+
+    const brightestStar = apparentStars[0] || null;
+    const faintestStar = apparentStars[apparentStars.length - 1] || null;
+
+    const appRankMap = new Map(apparentStars.map((d, i) => [d.id, i]));
+    const absRankMap = new Map(absoluteStars.map((d, i) => [d.id, i]));
+
+    function magBallRadius(rankIdx, maxR = 26) {
+      if (!Number.isFinite(rankIdx) || rankIdx < 0) return 0;
+      const t = Math.pow(0.965, rankIdx);
+      return 1.35 + (maxR - 1.35) * t;
     }
 
     function getStarVisuals(mag, hasApparent) {
       if (!hasApparent) {
-        return { radius: 1.35, coreAlpha: 0.72, haloRadius: 0, haloAlpha: 0 };
+        return {
+          radius: 1.05,
+          coreAlpha: 0.42,
+          haloRadius: 0,
+          haloAlpha: 0,
+        };
       }
-      const isBright = mag <= 3.5;
-      const brightNorm = clamp((3.5 - mag) / 4.2, 0, 1);
-
-      const radius = isBright
-        ? 1.45 + Math.pow(brightNorm, 1.25) * 3.6
-        : 1.25 * Math.pow(1 - clamp((mag - 3.5) / (maxMag - 3.5), 0, 1), 1.25) +
-          0.36;
-
-      const coreAlpha = isBright
-        ? 1.0
-        : clamp(0.84 - ((mag - 3.5) / (maxMag - 3.5)) * 0.66, 0.15, 0.84);
-
-      const haloRadius = isBright
-        ? radius * (4.2 + brightNorm * 4.8)
-        : mag <= 5.0
-        ? radius * 2.4
-        : 0;
-
-      const haloAlpha = isBright
-        ? 0.24 + brightNorm * 0.36
-        : mag <= 5.0
-        ? 0.08
-        : 0;
-
+      const norm = clamp((13.5 - mag) / 14.5, 0, 1);
+      const radius = 0.85 + Math.pow(norm, 1.75) * 4.4;
+      const coreAlpha = 0.35 + Math.pow(norm, 1.1) * 0.65;
+      const haloRadius = mag <= 7.5 ? radius * (3.0 + norm * 3.2) : 0;
+      const haloAlpha = mag <= 7.5 ? 0.14 + Math.pow(norm, 1.5) * 0.34 : 0;
       return { radius, coreAlpha, haloRadius, haloAlpha };
     }
 
-    function magBallRadius(index, maxExtra = 26) {
-      if (!Number.isFinite(index)) return 0;
-      return 1.4 + Math.pow(clamp(index / 100, 0, 1), 0.42) * maxExtra;
-    }
+    const allStars = centeredRaw.map((s) => {
+      const x = cx + s.dx * skyScale;
+      const y = cy + s.dy * skyScale;
+      const radialNorm = clamp(Math.hypot(x - cx, y - cy) / discRadius, 0, 1);
+      const rgb = getBprpRgb(s.bprp);
+      return {
+        ...s,
+        x,
+        y,
+        radialNorm,
+        rgb,
+        plainRgb: rgb,
+        apparentIndex: appRankMap.has(s.id) ? appRankMap.get(s.id) : -1,
+        absoluteIndex: absRankMap.has(s.id) ? absRankMap.get(s.id) : -1,
+      };
+    });
 
     for (const d of allStars) {
-      d.x = cx + d.cxRel * scale;
-      d.y = cy - d.cyRel * scale;
-      d.radialNorm = clamp(
-        Math.hypot(d.x - cx, d.y - cy) / (discRadius || 1),
-        0,
-        1
-      );
-      d.rgb = getSoftSpectralRgb(d.bprp, d.hasColour, d.mag, d.hasApparent);
-      d.rgbKey = d.rgb.join(',');
-      d.plainRgb = getBrightPlainRgb(d.bprp, d.hasColour);
       Object.assign(d, getStarVisuals(d.mag, d.hasApparent));
       d.apparentBallR = d.hasApparent ? magBallRadius(d.apparentIndex, 26) : 0;
       d.absoluteBallR = d.hasAbsolute ? magBallRadius(d.absoluteIndex, 26) : 0;
@@ -380,6 +262,9 @@ async function loadRawCatalogue() {
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
+    // --------------------------------------------------
+    // OFF-SCREEN PRUSSIAN SKY DISC TEXTURE
+    // --------------------------------------------------
     const skyCache = document.createElement('canvas');
     skyCache.width = W * dpr;
     skyCache.height = H * dpr;
@@ -398,10 +283,10 @@ async function loadRawCatalogue() {
       0,
       cy + discRadius
     );
-    baseSky.addColorStop(0, '#061124');
-    baseSky.addColorStop(0.45, '#0B203E');
-    baseSky.addColorStop(0.85, '#102E57');
-    baseSky.addColorStop(1, '#153868');
+    baseSky.addColorStop(0, '#040E1E');
+    baseSky.addColorStop(0.45, '#071730');
+    baseSky.addColorStop(0.85, '#0B2144');
+    baseSky.addColorStop(1, '#0F2B56');
     skyCtx.fillStyle = baseSky;
     skyCtx.fillRect(0, 0, W, H);
 
@@ -423,13 +308,13 @@ async function loadRawCatalogue() {
         rad
       );
       if (isBrightWash) {
-        puffGrad.addColorStop(0, 'rgba(42, 86, 140, 0.08)');
-        puffGrad.addColorStop(0.55, 'rgba(28, 62, 106, 0.04)');
-        puffGrad.addColorStop(1, 'rgba(16, 46, 87, 0)');
+        puffGrad.addColorStop(0, 'rgba(56, 178, 232, 0.065)');
+        puffGrad.addColorStop(0.55, 'rgba(20, 52, 96, 0.04)');
+        puffGrad.addColorStop(1, 'rgba(11, 33, 68, 0)');
       } else {
-        puffGrad.addColorStop(0, 'rgba(5, 13, 28, 0.13)');
-        puffGrad.addColorStop(0.6, 'rgba(8, 20, 40, 0.06)');
-        puffGrad.addColorStop(1, 'rgba(8, 20, 40, 0)');
+        puffGrad.addColorStop(0, 'rgba(2, 8, 18, 0.18)');
+        puffGrad.addColorStop(0.6, 'rgba(4, 14, 30, 0.08)');
+        puffGrad.addColorStop(1, 'rgba(4, 14, 30, 0)');
       }
       skyCtx.fillStyle = puffGrad;
       skyCtx.beginPath();
@@ -445,11 +330,98 @@ async function loadRawCatalogue() {
       cy,
       discRadius
     );
-    edgeVignette.addColorStop(0, 'rgba(5, 14, 28, 0)');
-    edgeVignette.addColorStop(1, 'rgba(3, 9, 19, 0.62)');
+    edgeVignette.addColorStop(0, 'rgba(4, 14, 30, 0)');
+    edgeVignette.addColorStop(1, 'rgba(2, 8, 18, 0.68)');
     skyCtx.fillStyle = edgeVignette;
     skyCtx.fillRect(0, 0, W, H);
     skyCtx.restore();
+
+    function drawZoomedStarfield(
+      targetCtx,
+      outW,
+      outH,
+      panX,
+      panY,
+      zoomScale,
+      darkness = 0
+    ) {
+      targetCtx.save();
+      targetCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      targetCtx.clearRect(0, 0, outW, outH);
+
+      const bgGrad = targetCtx.createLinearGradient(0, 0, 0, outH);
+      bgGrad.addColorStop(0, '#030A16');
+      bgGrad.addColorStop(0.5, '#040E1E');
+      bgGrad.addColorStop(1, '#081A36');
+      targetCtx.fillStyle = bgGrad;
+      targetCtx.fillRect(0, 0, outW, outH);
+
+      targetCtx.save();
+      targetCtx.translate(outW * 0.5 + panX, outH * 0.5 + panY);
+      targetCtx.scale(zoomScale, zoomScale);
+      targetCtx.translate(-cx, -cy);
+
+      targetCtx.drawImage(skyCache, 0, 0, W, H);
+
+      targetCtx.save();
+      targetCtx.globalCompositeOperation = 'lighter';
+      for (const star of stars) {
+        if (!star.haloAlpha || !star.haloRadius) continue;
+        const [r, g, b] = star.rgb;
+        const glow = targetCtx.createRadialGradient(
+          star.x,
+          star.y,
+          0,
+          star.x,
+          star.y,
+          star.haloRadius
+        );
+        glow.addColorStop(
+          0,
+          `rgba(${r},${g},${b},${star.haloAlpha.toFixed(3)})`
+        );
+        glow.addColorStop(
+          0.35,
+          `rgba(${r},${g},${b},${(star.haloAlpha * 0.35).toFixed(3)})`
+        );
+        glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        targetCtx.fillStyle = glow;
+        targetCtx.beginPath();
+        targetCtx.arc(star.x, star.y, star.haloRadius, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+      targetCtx.restore();
+
+      for (const star of stars) {
+        const alpha = star.coreAlpha;
+        if (alpha <= 0.005 || star.radius <= 0.1) continue;
+        const [r, g, b] = star.rgb;
+        targetCtx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+        targetCtx.beginPath();
+        targetCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        targetCtx.fill();
+
+        if (star.hasApparent && star.mag <= 3.5) {
+          targetCtx.fillStyle = `rgba(255,255,255,${(0.94 * alpha).toFixed(
+            3
+          )})`;
+          targetCtx.beginPath();
+          targetCtx.arc(star.x, star.y, star.radius * 0.52, 0, Math.PI * 2);
+          targetCtx.fill();
+        }
+      }
+
+      targetCtx.restore();
+
+      if (darkness > 0) {
+        targetCtx.fillStyle = `rgba(4, 14, 30, ${clamp(darkness, 0, 0.92).toFixed(
+          3
+        )})`;
+        targetCtx.fillRect(0, 0, outW, outH);
+      }
+
+      targetCtx.restore();
+    }
 
     // --------------------------------------------------
     // HERO BANNER: 1536x960 ZOOMED CENTRE CROP + MOUSE EXPLORE
@@ -478,7 +450,7 @@ async function loadRawCatalogue() {
         `max-height:${HERO_H}px`,
         'margin:0 auto',
         'overflow:hidden',
-        'background:#061124',
+        `background:${PRUSSIAN.bg}`,
         'user-select:none',
       ].join(';');
 
@@ -502,86 +474,30 @@ async function loadRawCatalogue() {
       let heroAnimating = false;
 
       function renderHeroStarfield() {
-        heroCtx.clearRect(0, 0, HERO_W, HERO_H);
-
-        const bgGrad = heroCtx.createLinearGradient(0, 0, 0, HERO_H);
-        bgGrad.addColorStop(0, '#061124');
-        bgGrad.addColorStop(0.5, '#0B203E');
-        bgGrad.addColorStop(1, '#102E57');
-        heroCtx.fillStyle = bgGrad;
-        heroCtx.fillRect(0, 0, HERO_W, HERO_H);
-
-        heroCtx.save();
-        heroCtx.translate(
-          HERO_W * 0.5 + currentPanX,
-          HERO_H * 0.5 + currentPanY
+        drawZoomedStarfield(
+          heroCtx,
+          HERO_W,
+          HERO_H,
+          currentPanX,
+          currentPanY,
+          heroZoom,
+          0
         );
-        heroCtx.scale(heroZoom, heroZoom);
-        heroCtx.translate(-cx, -cy);
-
-        heroCtx.drawImage(skyCache, 0, 0, W, H);
 
         heroCtx.save();
-        heroCtx.globalCompositeOperation = 'lighter';
-        for (const star of stars) {
-          if (!star.haloAlpha || !star.haloRadius) continue;
-          const [r, g, b] = star.rgb;
-          const glow = heroCtx.createRadialGradient(
-            star.x,
-            star.y,
-            0,
-            star.x,
-            star.y,
-            star.haloRadius
-          );
-          glow.addColorStop(
-            0,
-            `rgba(${r},${g},${b},${star.haloAlpha.toFixed(3)})`
-          );
-          glow.addColorStop(
-            0.35,
-            `rgba(${r},${g},${b},${(star.haloAlpha * 0.35).toFixed(3)})`
-          );
-          glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
-          heroCtx.fillStyle = glow;
-          heroCtx.beginPath();
-          heroCtx.arc(star.x, star.y, star.haloRadius, 0, Math.PI * 2);
-          heroCtx.fill();
-        }
-        heroCtx.restore();
-
-        for (const star of stars) {
-          const alpha = star.coreAlpha;
-          if (alpha <= 0.005 || star.radius <= 0.1) continue;
-          const [r, g, b] = star.rgb;
-          heroCtx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
-          heroCtx.beginPath();
-          heroCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-          heroCtx.fill();
-
-          if (star.hasApparent && star.mag <= 3.5) {
-            heroCtx.fillStyle = `rgba(255,255,255,${(0.94 * alpha).toFixed(
-              3
-            )})`;
-            heroCtx.beginPath();
-            heroCtx.arc(star.x, star.y, star.radius * 0.52, 0, Math.PI * 2);
-            heroCtx.fill();
-          }
-        }
-
-        heroCtx.restore();
-
+        heroCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const lowerShade = heroCtx.createLinearGradient(
           0,
           HERO_H * 0.42,
           0,
           HERO_H
         );
-        lowerShade.addColorStop(0, 'rgba(5, 14, 28, 0)');
-        lowerShade.addColorStop(0.55, 'rgba(5, 14, 28, 0.38)');
-        lowerShade.addColorStop(1, 'rgba(5, 14, 28, 0.68)');
+        lowerShade.addColorStop(0, 'rgba(4, 14, 30, 0)');
+        lowerShade.addColorStop(0.55, 'rgba(4, 14, 30, 0.45)');
+        lowerShade.addColorStop(1, 'rgba(4, 14, 30, 0.88)');
         heroCtx.fillStyle = lowerShade;
         heroCtx.fillRect(0, 0, HERO_W, HERO_H);
+        heroCtx.restore();
       }
 
       function stepHeroPan() {
@@ -640,7 +556,7 @@ async function loadRawCatalogue() {
         'transform:translateX(-50%)',
         'width:min(760px, calc(100% - 48px))',
         'text-align:center',
-        'color:#FFFFFF',
+        `color:${PRUSSIAN.textPrimary}`,
         'pointer-events:none',
         'z-index:2',
       ].join(';');
@@ -654,9 +570,9 @@ async function loadRawCatalogue() {
         'font-weight:700',
         'line-height:1.1',
         'letter-spacing:-0.02em',
-        'color:#FFFFFF',
+        `color:${PRUSSIAN.textPrimary}`,
         'text-align:center',
-        'text-shadow:0 4px 24px rgba(3, 9, 19, 0.55)',
+        'text-shadow:0 4px 24px rgba(4, 14, 30, 0.72)',
       ].join(';');
 
       const heroSubtitle = document.createElement('p');
@@ -669,9 +585,9 @@ async function loadRawCatalogue() {
         'font-size:clamp(16px, 1.4vw, 19px)',
         'font-weight:400',
         'line-height:1.45',
-        'color:rgba(255, 255, 255, 0.92)',
+        `color:${PRUSSIAN.textSecondary}`,
         'text-align:center',
-        'text-shadow:0 2px 14px rgba(3, 9, 19, 0.65)',
+        'text-shadow:0 2px 14px rgba(4, 14, 30, 0.78)',
       ].join(';');
 
       heroCopy.append(heroTitle, heroSubtitle);
@@ -679,7 +595,9 @@ async function loadRawCatalogue() {
       heroHost.replaceChildren(heroCanvas, heroCopy);
     }
 
-    // Slower, consistent scroll pacing for Chapter 01 cards
+    // --------------------------------------------------
+    // CHAPTER 01: SCROLL-DRIVEN STARFIELD DISC
+    // --------------------------------------------------
     let cursor = 0;
     const addSeg = (name, len) => {
       const seg = { name, start: cursor, end: cursor + len, len };
@@ -687,14 +605,14 @@ async function loadRawCatalogue() {
       return seg;
     };
 
-    addSeg('fitEmpty', 480);
-    const card1Seg = addSeg('card1', 1450);
-    addSeg('gap1', 900);
-    const card2Seg = addSeg('card2', 1450);
-    const apparentSeg = addSeg('apparentScale', 1050);
-    const card3Seg = addSeg('card3', 1450);
-    const absoluteSeg = addSeg('absoluteScale', 1050);
-    addSeg('postBuffer', 700);
+    addSeg('fitEmpty', 360);
+    const card1Seg = addSeg('card1', 860);
+    addSeg('gap1', 720);
+    const card2Seg = addSeg('card2', 860);
+    const apparentSeg = addSeg('apparentScale', 780);
+    const card3Seg = addSeg('card3', 900);
+    const absoluteSeg = addSeg('absoluteScale', 780);
+    addSeg('postBuffer', 520);
     const scrollRange = cursor;
 
     const container = document.createElement('div');
@@ -753,7 +671,7 @@ async function loadRawCatalogue() {
         cy,
         r: discRadius,
         fill: 'none',
-        stroke: '#365680',
+        stroke: '#244A7A',
         'stroke-width': '1.5',
       })
     );
@@ -763,7 +681,7 @@ async function loadRawCatalogue() {
         cy,
         r: discRadius + 7,
         fill: 'none',
-        stroke: '#CBD5E1',
+        stroke: 'rgba(140, 224, 255, 0.24)',
         'stroke-width': '1',
       })
     );
@@ -781,7 +699,7 @@ async function loadRawCatalogue() {
           y2: (cy + Math.sin(rad) * (discRadius + (major ? 7 : 3.5))).toFixed(
             2
           ),
-          stroke: major ? '#475569' : '#94A3B8',
+          stroke: major ? '#94A3B8' : '#475569',
           'stroke-width': major ? '1.1' : '0.8',
         })
       );
@@ -791,7 +709,7 @@ async function loadRawCatalogue() {
       'font-family': 'Lato, sans-serif',
       'font-size': '16',
       'letter-spacing': '1.24px',
-      fill: '#334155',
+      fill: PRUSSIAN.textSecondary,
     };
     svg.appendChild(
       el(
@@ -844,8 +762,8 @@ async function loadRawCatalogue() {
 
     const highlight = el('circle', {
       fill: 'none',
-      stroke: '#FFFFFF',
-      'stroke-width': '1.3',
+      stroke: '#8CE0FF',
+      'stroke-width': '1.5',
       r: '9',
       opacity: '0',
       style: 'pointer-events:none',
@@ -854,8 +772,7 @@ async function loadRawCatalogue() {
     discBox.appendChild(svg);
 
     const tooltip = document.createElement('div');
-    tooltip.style.cssText =
-      'position:absolute;display:none;z-index:30;pointer-events:none;background:#fff;color:#171717;border:1px solid #dedede;border-radius:3px;padding:12px 15px;font:12px/1.7 Lato,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,0.12);min-width:195px;max-width:260px;';
+    tooltip.style.cssText = `position:absolute;display:none;z-index:30;pointer-events:none;background:${PRUSSIAN.surface};color:${PRUSSIAN.textPrimary};border:1px solid ${PRUSSIAN.borderStrong};border-radius:3px;padding:12px 15px;font:12px/1.7 Lato,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,0.45);min-width:195px;max-width:260px;`;
     discBox.appendChild(tooltip);
 
     function formatRA(degrees) {
@@ -936,15 +853,14 @@ async function loadRawCatalogue() {
 
       tooltip.replaceChildren();
       const title = document.createElement('div');
-      title.style.cssText =
-        'font-size:14px;font-weight:700;margin-bottom:8px;color:#171717;';
+      title.style.cssText = `font-size:14px;font-weight:700;margin-bottom:8px;color:${PRUSSIAN.textPrimary};`;
       title.textContent = d.name || `Gaia DR3 ${d.id}`;
       tooltip.appendChild(title);
 
       const rowsData = [
         ['Apparent magnitude', d.hasApparent ? d.mag.toFixed(2) : 'N/A'],
         ['Absolute G magnitude', d.hasAbsolute ? d.absMag.toFixed(2) : 'N/A'],
-        ['BP−RP colour', d.hasColour ? d.bprp.toFixed(2) : 'Grey (N/A)'],
+        ['BP−RP colour', d.hasColour ? d.bprp.toFixed(2) : 'Slate (N/A)'],
         ['Right ascension', formatRA(d.ra)],
         ['Declination', formatDec(d.dec)],
       ];
@@ -954,10 +870,10 @@ async function loadRawCatalogue() {
         row.style.cssText =
           'display:flex;justify-content:space-between;gap:18px;font-size:12px;line-height:1.7;';
         const k = document.createElement('span');
-        k.style.color = '#555555';
+        k.style.color = PRUSSIAN.textMuted;
         k.textContent = label;
         const v = document.createElement('span');
-        v.style.cssText = 'font-weight:600;text-align:right;color:#171717;';
+        v.style.cssText = `font-weight:600;text-align:right;color:${PRUSSIAN.textPrimary};`;
         v.textContent = value;
         row.append(k, v);
         tooltip.appendChild(row);
@@ -1046,7 +962,7 @@ async function loadRawCatalogue() {
           y1: axisY,
           x2: xEnd + 8,
           y2: axisY,
-          stroke: '#171717',
+          stroke: PRUSSIAN.textSecondary,
           'stroke-width': '1.1',
         })
       );
@@ -1059,7 +975,7 @@ async function loadRawCatalogue() {
             y1: axisY - 5,
             x2: tx,
             y2: axisY + 5,
-            stroke: '#171717',
+            stroke: PRUSSIAN.textSecondary,
             'stroke-width': '1',
           })
         );
@@ -1073,7 +989,7 @@ async function loadRawCatalogue() {
               'text-anchor': 'middle',
               'font-family': 'Geist Mono, monospace',
               'font-size': '10.5',
-              fill: '#262626',
+              fill: PRUSSIAN.textSecondary,
             },
             labelStr
           )
@@ -1089,7 +1005,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'start',
             'font-family': 'Lato, sans-serif',
             'font-size': '11.5',
-            fill: '#333333',
+            fill: PRUSSIAN.textMuted,
           },
           'very bright'
         )
@@ -1103,7 +1019,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'end',
             'font-family': 'Lato, sans-serif',
             'font-size': '11.5',
-            fill: '#333333',
+            fill: PRUSSIAN.textMuted,
           },
           'very faint'
         )
@@ -1144,7 +1060,7 @@ async function loadRawCatalogue() {
               item.textX
             },${elbowY} ${ax},${axisY - 2}`,
             fill: 'none',
-            stroke: '#404040',
+            stroke: PRUSSIAN.textMuted,
             'stroke-width': '0.9',
           })
         );
@@ -1159,7 +1075,7 @@ async function loadRawCatalogue() {
               'font-family': 'Lato, sans-serif',
               'font-size': '11',
               'font-weight': '700',
-              fill: '#171717',
+              fill: PRUSSIAN.textPrimary,
             },
             item.title
           )
@@ -1174,7 +1090,7 @@ async function loadRawCatalogue() {
               'text-anchor': item.anchor,
               'font-family': 'Geist Mono, monospace',
               'font-size': '10',
-              fill: '#4A4A4A',
+              fill: '#8CE0FF',
             },
             `(${item.magVal > 0 ? '+' : ''}${item.magVal.toFixed(1)})`
           )
@@ -1197,7 +1113,7 @@ async function loadRawCatalogue() {
         paragraphs: [
           `This disc maps ${stars.length.toLocaleString(
             'en-IN'
-          )} stars from this patch of sky by their position overhead. At first, a star's size reflects how bright it looks from Earth, brighter stars look larger and glow more, while fainter ones stay small.`,
+          )} stars from this patch of sky by their position overhead. At first, a star's size reflects how bright it looks from Earth—brighter stars look larger and glow more, while fainter ones stay small.`,
         ],
       },
       {
@@ -1220,7 +1136,7 @@ async function loadRawCatalogue() {
         paragraphs: [
           'A star can look dim simply because it is far away, or bright simply because it is nearby.',
           'Absolute magnitude puts every star at the same standard distance (10 parsecs) so you can compare their true light output.',
-          'Even at equal distance, a handful of stars those along the Milky Way band tower over the rest. Stars missing this data fade out.',
+          'Even at equal distance, a handful of stars—those along the Milky Way band—tower over the rest. Stars missing this data fade out.',
         ],
       },
     ];
@@ -1236,6 +1152,12 @@ async function loadRawCatalogue() {
         left: '50%',
         width: 'min(640px, calc(100vw - 40px))',
         boxSizing: 'border-box',
+        padding: '34px 40px',
+        background: PRUSSIAN.surfaceCard,
+        color: PRUSSIAN.textPrimary,
+        border: `1px solid ${PRUSSIAN.borderStrong}`,
+        borderRadius: '3px',
+        boxShadow: '0 22px 60px rgba(0, 0, 0, 0.55)',
         opacity: '0',
         pointerEvents: 'none',
         zIndex: '2',
@@ -1244,11 +1166,13 @@ async function loadRawCatalogue() {
 
       const h2 = document.createElement('h2');
       h2.textContent = cfg.title;
+      h2.style.color = PRUSSIAN.textPrimary;
       article.appendChild(h2);
 
       cfg.paragraphs.forEach((text) => {
         const p = document.createElement('p');
         p.textContent = text;
+        p.style.color = PRUSSIAN.textSecondary;
         article.appendChild(p);
       });
 
@@ -1267,6 +1191,7 @@ async function loadRawCatalogue() {
         cfg.afterParagraphs.forEach((text) => {
           const p = document.createElement('p');
           p.textContent = text;
+          p.style.color = PRUSSIAN.textSecondary;
           article.appendChild(p);
         });
       }
@@ -1413,28 +1338,21 @@ async function loadRawCatalogue() {
       ctx.restore();
     }
 
-    const cardSmoothedP = new Map();
     function updateCards(scrollY, stageHeight) {
       for (const { cfg, el: cardEl } of cardEls.values()) {
-        const rawP = clamp((scrollY - cfg.seg.start) / cfg.seg.len, 0, 1);
-        const prevP = cardSmoothedP.has(cfg.id)
-          ? cardSmoothedP.get(cfg.id)
-          : rawP;
-        const p = Math.abs(rawP - prevP) < 0.0005 ? rawP : lerp(prevP, rawP, 0.22);
-        cardSmoothedP.set(cfg.id, p);
-
+        const p = clamp((scrollY - cfg.seg.start) / cfg.seg.len, 0, 1);
         const cardH = cardEl.offsetHeight || 300;
         const centerY = Math.max(24, (stageHeight - cardH) / 2);
         let y;
-        if (p < 0.34) {
-          y = lerp(stageHeight + 30, centerY, smooth(p / 0.34));
-        } else if (p <= 0.66) {
+        if (p < 0.28) {
+          y = lerp(stageHeight + 30, centerY, smooth(p / 0.28));
+        } else if (p <= 0.72) {
           y = centerY;
         } else {
-          y = lerp(centerY, -cardH - 30, smooth((p - 0.66) / 0.34));
+          y = lerp(centerY, -cardH - 30, smooth((p - 0.72) / 0.28));
         }
         const active = p > 0 && p < 1;
-        const opacity = active ? Math.min(1, p / 0.16, (1 - p) / 0.16) : 0;
+        const opacity = active ? Math.min(1, p / 0.14, (1 - p) / 0.14) : 0;
         cardEl.style.opacity = active ? opacity.toFixed(3) : '0';
         cardEl.style.pointerEvents = active && opacity > 0.2 ? 'auto' : 'none';
         cardEl.style.transform = `translate3d(-50%, ${y.toFixed(1)}px, 0)`;
@@ -1498,6 +1416,8 @@ async function loadRawCatalogue() {
     // --------------------------------------------------
     const sankeyRoot = document.getElementById('sankey-root');
     if (sankeyRoot) {
+      sankeyRoot.style.backgroundColor = PRUSSIAN.bg;
+
       const allValidStars = rows
         .map((r, i) => ({
           id: String(r.source_id || i),
@@ -1550,27 +1470,6 @@ async function loadRawCatalogue() {
           const t = clamp((x - d0) / span, 0, 1);
           return r0 + t * (r1 - r0);
         };
-      };
-
-      const bpRpColourSankey = (val) => {
-        if (!Number.isFinite(val)) return '#B8B8B8';
-        if (val <= brightStops[0][0]) {
-          const [r, g, b] = brightStops[0][1];
-          return `rgb(${r}, ${g}, ${b})`;
-        }
-        for (let i = 0; i < brightStops.length - 1; i++) {
-          const [x0, c0] = brightStops[i];
-          const [x1, c1] = brightStops[i + 1];
-          if (val <= x1) {
-            const t = (val - x0) / (x1 - x0 || 1);
-            const r = Math.round(c0[0] + t * (c1[0] - c0[0]));
-            const g = Math.round(c0[1] + t * (c1[1] - c0[1]));
-            const b = Math.round(c0[2] + t * (c1[2] - c0[2]));
-            return `rgb(${r}, ${g}, ${b})`;
-          }
-        }
-        const [r, g, b] = brightStops[brightStops.length - 1][1];
-        return `rgb(${r}, ${g}, ${b})`;
       };
 
       const appMin = topApp.length
@@ -1637,7 +1536,7 @@ async function loadRawCatalogue() {
       });
 
       sankeySvg.appendChild(
-        el('rect', { width: sWidth, height: sHeight, fill: '#ffffff' })
+        el('rect', { width: sWidth, height: sHeight, fill: PRUSSIAN.bg })
       );
 
       const sDefs = el('defs');
@@ -1659,11 +1558,9 @@ async function loadRawCatalogue() {
           {
             x: sourceX,
             y: 38,
-            'font-family': 'Arvo, Georgia, serif',
-            'font-size': '24',
-            'font-weight': '400',
-            fill: '#171717',
-            style: "font-family:'Arvo',Georgia,serif;font-size:24px;",
+            'font-family': '"Arvo", Georgia, serif',
+            'font-size': 24,
+            fill: PRUSSIAN.textPrimary,
           },
           'Apparent magnitude (Top 50)'
         )
@@ -1675,11 +1572,9 @@ async function loadRawCatalogue() {
             x: targetX,
             y: 38,
             'text-anchor': 'end',
-            'font-family': 'Arvo, Georgia, serif',
-            'font-size': '24',
-            'font-weight': '400',
-            fill: '#171717',
-            style: "font-family:'Arvo',Georgia,serif;font-size:24px;",
+            'font-family': '"Arvo", Georgia, serif',
+            'font-size': 24,
+            fill: PRUSSIAN.textPrimary,
           },
           'Absolute magnitude (Top 50)'
         )
@@ -1692,7 +1587,7 @@ async function loadRawCatalogue() {
             y: 63,
             'font-family': 'Lato, sans-serif',
             'font-size': 12,
-            fill: '#777',
+            fill: PRUSSIAN.textMuted,
           },
           'How bright the star appears from Earth'
         )
@@ -1706,7 +1601,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'end',
             'font-family': 'Lato, sans-serif',
             'font-size': 12,
-            fill: '#777',
+            fill: PRUSSIAN.textMuted,
           },
           'How bright it would appear at 10 parsecs'
         )
@@ -1718,7 +1613,7 @@ async function loadRawCatalogue() {
           x2: sourceX,
           y1: plotTop - 12,
           y2: plotBottom + 12,
-          stroke: '#d8d8d8',
+          stroke: 'rgba(140, 224, 255, 0.25)',
           'stroke-width': 1,
         })
       );
@@ -1728,7 +1623,7 @@ async function loadRawCatalogue() {
           x2: targetX,
           y1: plotTop - 12,
           y2: plotBottom + 12,
-          stroke: '#d8d8d8',
+          stroke: 'rgba(140, 224, 255, 0.25)',
           'stroke-width': 1,
         })
       );
@@ -1741,7 +1636,7 @@ async function loadRawCatalogue() {
             y: plotTop - 22,
             'font-family': 'Lato, sans-serif',
             'font-size': 10,
-            fill: '#888',
+            fill: PRUSSIAN.textMuted,
           },
           'BRIGHTER'
         )
@@ -1754,7 +1649,7 @@ async function loadRawCatalogue() {
             y: plotBottom + 30,
             'font-family': 'Lato, sans-serif',
             'font-size': 10,
-            fill: '#888',
+            fill: PRUSSIAN.textMuted,
           },
           'FAINTER'
         )
@@ -1768,7 +1663,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'end',
             'font-family': 'Lato, sans-serif',
             'font-size': 10,
-            fill: '#888',
+            fill: PRUSSIAN.textMuted,
           },
           'BRIGHTER'
         )
@@ -1782,7 +1677,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'end',
             'font-family': 'Lato, sans-serif',
             'font-size': 10,
-            fill: '#888',
+            fill: PRUSSIAN.textMuted,
           },
           'FAINTER'
         )
@@ -1794,8 +1689,10 @@ async function loadRawCatalogue() {
       });
 
       ribbonsData.forEach((d, idxNum) => {
-        const col = bpRpColourSankey(d.colour);
+        const col = getBprpCss(d.colour);
         let fillAttr = col;
+        let fillOp = '0.84';
+
         if (d.inApp && !d.inAbs) {
           const gradId = `fade-out-${idxNum}`;
           const grad = el('linearGradient', {
@@ -1809,14 +1706,14 @@ async function loadRawCatalogue() {
             el('stop', {
               offset: '0%',
               'stop-color': col,
-              'stop-opacity': '0.42',
+              'stop-opacity': '0.52',
             })
           );
           grad.appendChild(
             el('stop', {
               offset: '45%',
               'stop-color': col,
-              'stop-opacity': '0.14',
+              'stop-opacity': '0.18',
             })
           );
           grad.appendChild(
@@ -1828,6 +1725,7 @@ async function loadRawCatalogue() {
           );
           sDefs.appendChild(grad);
           fillAttr = `url(#${gradId})`;
+          fillOp = '1';
         } else if (!d.inApp && d.inAbs) {
           const gradId = `fade-in-${idxNum}`;
           const grad = el('linearGradient', {
@@ -1844,25 +1742,26 @@ async function loadRawCatalogue() {
             el('stop', {
               offset: '55%',
               'stop-color': col,
-              'stop-opacity': '0.14',
+              'stop-opacity': '0.18',
             })
           );
           grad.appendChild(
             el('stop', {
               offset: '100%',
               'stop-color': col,
-              'stop-opacity': '0.42',
+              'stop-opacity': '0.52',
             })
           );
           sDefs.appendChild(grad);
           fillAttr = `url(#${gradId})`;
+          fillOp = '1';
         }
 
         ribbonsGroup.appendChild(
           el('path', {
             d: sankeyRibbonPath(d),
             fill: fillAttr,
-            'fill-opacity': '1',
+            'fill-opacity': fillOp,
             stroke: 'none',
           })
         );
@@ -1881,7 +1780,7 @@ async function loadRawCatalogue() {
               'text-anchor': 'end',
               'font-family': 'Lato, sans-serif',
               'font-size': '11',
-              fill: '#222',
+              fill: PRUSSIAN.textSecondary,
             },
             d.name
           )
@@ -1901,7 +1800,7 @@ async function loadRawCatalogue() {
               'text-anchor': 'start',
               'font-family': 'Lato, sans-serif',
               'font-size': '11',
-              fill: '#222',
+              fill: PRUSSIAN.textSecondary,
             },
             d.name
           )
@@ -1915,14 +1814,14 @@ async function loadRawCatalogue() {
       });
       const sHighlightUnderlay = el('path', {
         fill: 'none',
-        stroke: '#ffffff',
+        stroke: PRUSSIAN.bg,
         'stroke-width': '5',
         'stroke-linejoin': 'round',
         display: 'none',
       });
       const sHighlightStroke = el('path', {
         fill: 'none',
-        stroke: '#171717',
+        stroke: '#8CE0FF',
         'stroke-width': '1.6',
         'stroke-linejoin': 'round',
         display: 'none',
@@ -1934,13 +1833,13 @@ async function loadRawCatalogue() {
       document.querySelectorAll('.ribbon-star-tip').forEach((n) => n.remove());
       const sankeyTip = document.createElement('div');
       sankeyTip.className = 'ribbon-star-tip';
+      sankeyTip.style.cssText = `position:fixed;display:none;z-index:99999;pointer-events:none;background:${PRUSSIAN.surface};color:${PRUSSIAN.textPrimary};border:1px solid ${PRUSSIAN.borderStrong};border-radius:3px;padding:12px 15px;box-shadow:0 8px 26px rgba(0,0,0,0.55);font-family:Lato,sans-serif;`;
       document.body.appendChild(sankeyTip);
 
       function showSankeyTooltip(d, event) {
         sankeyTip.replaceChildren();
         const title = document.createElement('div');
-        title.style.cssText =
-          'font-size:14px;font-weight:700;margin-bottom:8px;';
+        title.style.cssText = `font-size:14px;font-weight:700;margin-bottom:8px;color:${PRUSSIAN.textPrimary};`;
         title.textContent = d.name;
         sankeyTip.appendChild(title);
 
@@ -1976,10 +1875,10 @@ async function loadRawCatalogue() {
           row.style.cssText =
             'display:flex;justify-content:space-between;gap:18px;font-size:12px;line-height:1.7;';
           const k = document.createElement('span');
-          k.style.color = '#777';
+          k.style.color = PRUSSIAN.textMuted;
           k.textContent = label;
           const v = document.createElement('span');
-          v.style.cssText = 'font-weight:600;text-align:right;max-width:230px;';
+          v.style.cssText = `font-weight:600;text-align:right;max-width:230px;color:${PRUSSIAN.textPrimary};`;
           v.textContent = value;
           row.append(k, v);
           sankeyTip.appendChild(row);
@@ -2061,7 +1960,7 @@ async function loadRawCatalogue() {
             'text-anchor': 'middle',
             'font-family': 'Lato, sans-serif',
             'font-size': 11,
-            fill: '#888',
+            fill: PRUSSIAN.textMuted,
           },
           'Colours of the stars are taken from the BP − RP index'
         )
@@ -2079,6 +1978,11 @@ async function loadRawCatalogue() {
     const notesMount = document.getElementById('ch2-data-notes');
 
     if (chart1Mount && scrollySection && chart2Mount && notesMount) {
+      chart1Mount.style.backgroundColor = PRUSSIAN.bg;
+      scrollySection.style.backgroundColor = PRUSSIAN.bg;
+      chart2Mount.style.backgroundColor = PRUSSIAN.bg;
+      notesMount.style.backgroundColor = PRUSSIAN.bg;
+
       const luminosityColumn = [
         'lum_flame',
         'luminosity',
@@ -2139,31 +2043,28 @@ async function loadRawCatalogue() {
         );
       }
 
+      // Cool/red (3000K) to hot/blue (42000K) using the artwork stops
       const colour = d3
         .scaleLinear()
-        .domain([3000, 6000, 10000, 18000, 30000, 42000])
+        .domain([3000, 4200, 5800, 8500, 16000, 35000])
         .range([
-          '#DF7B16',
-          '#EAB81E',
-          '#D8BE98',
-          '#29A3E5',
-          '#0869D5',
-          '#5425C5',
+          '#F7C628',
+          '#E88738',
+          '#CE7A8A',
+          '#B4B5DC',
+          '#38B2E8',
+          '#8CE0FF',
         ])
         .interpolate(d3.interpolateRgb)
         .clamp(true);
 
+      // Low BP-RP (hot/blue) to high BP-RP (cool/gold)
       const bpRpColour = d3
         .scaleLinear()
-        .domain([-0.3, 0.2, 0.7, 1.3, 2.2, 3.6])
-        .range([
-          '#5425C5',
-          '#45B9F2',
-          '#DFC49A',
-          '#F5CF42',
-          '#E88724',
-          '#B8330A',
-        ])
+        .domain(PRUSSIAN.bprpStops.map(([v]) => v))
+        .range(
+          PRUSSIAN.bprpStops.map(([, [r, g, b]]) => `rgb(${r}, ${g}, ${b})`)
+        )
         .interpolate(d3.interpolateRgb)
         .clamp(true);
 
@@ -2190,7 +2091,7 @@ async function loadRawCatalogue() {
         const innerHeight = height - margin.top - margin.bottom;
 
         const section = document.createElement('div');
-        section.style.cssText = 'width:100%;margin:0 auto;';
+        section.style.cssText = `width:100%;margin:0 auto;background:${PRUSSIAN.bg};`;
 
         const heading = document.createElement('div');
         heading.style.cssText = `
@@ -2205,7 +2106,7 @@ async function loadRawCatalogue() {
           font-size: 24px;
           line-height: 1.3;
           margin-bottom: 10px;
-          color: #242424;
+          color: ${PRUSSIAN.textPrimary};
         `;
 
         const subtitleElement = document.createElement('div');
@@ -2214,7 +2115,7 @@ async function loadRawCatalogue() {
           font-family: 'Lato', Arial, sans-serif;
           font-size: 16px;
           line-height: 1.24;
-          color: #777;
+          color: ${PRUSSIAN.textMuted};
           max-width: 720px;
         `;
 
@@ -2226,6 +2127,7 @@ async function loadRawCatalogue() {
           .attr('width', '100%')
           .attr('preserveAspectRatio', 'xMidYMid meet')
           .style('display', 'block')
+          .style('background', PRUSSIAN.bg)
           .style('overflow', 'visible');
 
         const plot = svg
@@ -2241,12 +2143,12 @@ async function loadRawCatalogue() {
       function styleAxes(plot) {
         plot
           .selectAll('.domain')
-          .attr('stroke', '#333')
-          .attr('stroke-width', 0.8);
-        plot.selectAll('.tick line').attr('stroke', '#dedede');
+          .attr('stroke', PRUSSIAN.axisStroke)
+          .attr('stroke-width', 0.9);
+        plot.selectAll('.tick line').attr('stroke', PRUSSIAN.axisStroke);
         plot
           .selectAll('.tick text')
-          .attr('fill', '#666')
+          .attr('fill', PRUSSIAN.textSecondary)
           .style('font-family', 'Lato, Arial, sans-serif')
           .style('font-size', '12px');
       }
@@ -2258,7 +2160,7 @@ async function loadRawCatalogue() {
           .attr('x', x)
           .attr('y', y)
           .attr('text-anchor', 'middle')
-          .attr('fill', '#333')
+          .attr('fill', PRUSSIAN.textSecondary)
           .style('font-family', 'Lato, Arial, sans-serif')
           .style('font-size', '13px')
           .text(text);
@@ -2270,8 +2172,8 @@ async function loadRawCatalogue() {
         const label = options.label || ((d) => d.properName);
         const maxLabels = options.maxLabels || 16;
         const fontSize = options.fontSize || 11;
-        const lineColour = options.lineColour || '#666666';
-        const textColour = options.textColour || '#333333';
+        const lineColour = options.lineColour || PRUSSIAN.textMuted;
+        const textColour = options.textColour || PRUSSIAN.textPrimary;
         const defaultRise = options.diagonalRise || 18;
         const defaultRun = options.diagonalRun || 28;
         const lineGap = options.lineGap || 8;
@@ -2393,8 +2295,8 @@ async function loadRawCatalogue() {
           .append('circle')
           .attr('r', 6)
           .attr('fill', 'none')
-          .attr('stroke', '#000000')
-          .attr('stroke-width', 1.2)
+          .attr('stroke', '#8CE0FF')
+          .attr('stroke-width', 1.4)
           .style('pointer-events', 'none')
           .style('display', 'none');
 
@@ -2427,11 +2329,12 @@ async function loadRawCatalogue() {
                   .style('font-size', '13px')
                   .style('font-weight', '700')
                   .style('margin-bottom', '2px')
+                  .style('color', PRUSSIAN.textPrimary)
                   .text(activeStar.name || `Gaia DR3 ${activeStar.id}`);
                 tooltip
                   .append('div')
                   .style('font-size', '12px')
-                  .style('color', '#777777')
+                  .style('color', PRUSSIAN.textMuted)
                   .text(formatSubtext(activeStar));
                 tooltip.style('display', 'block');
               } else {
@@ -2451,7 +2354,6 @@ async function loadRawCatalogue() {
           });
       }
 
-      // 7. ORGANIC TEMPERATURE DISTRIBUTION
       if (temperatureStars.length > 0) {
         const grid7BinWidth = 500;
         const grid7Min = 3000;
@@ -2493,8 +2395,10 @@ async function loadRawCatalogue() {
         grid7Plot
           .append('g')
           .call(d3.axisLeft(grid7Y).ticks(5))
-          .call((g) => g.select('.domain').attr('stroke', '#777777'))
-          .call((g) => g.selectAll('.tick line').attr('stroke', '#777777'));
+          .call((g) => g.select('.domain').attr('stroke', PRUSSIAN.axisStroke))
+          .call((g) =>
+            g.selectAll('.tick line').attr('stroke', PRUSSIAN.axisStroke)
+          );
 
         grid7Plot
           .append('g')
@@ -2506,8 +2410,7 @@ async function loadRawCatalogue() {
           .call((g) =>
             g
               .selectAll('.tick line')
-              .attr('stroke', '#888888')
-              .attr('stroke-opacity', 0.5)
+              .attr('stroke', PRUSSIAN.gridStroke)
               .attr('stroke-dasharray', '2,4')
           );
 
@@ -2543,7 +2446,7 @@ async function loadRawCatalogue() {
 
         grid7Plot
           .append('g')
-          .attr('opacity', 0.9)
+          .attr('opacity', 0.92)
           .selectAll('circle')
           .data(grid7Points)
           .join('circle')
@@ -2573,12 +2476,13 @@ async function loadRawCatalogue() {
           .style('display', 'none')
           .style('z-index', '99999')
           .style('pointer-events', 'none')
-          .style('background', '#ffffff')
-          .style('color', '#242424')
-          .style('border', '1px solid #dedede')
+          .style('background', PRUSSIAN.surface)
+          .style('color', PRUSSIAN.textPrimary)
+          .style('border', `1px solid ${PRUSSIAN.borderStrong}`)
+          .style('border-radius', '3px')
           .style('padding', '9px 13px')
           .style('min-width', '145px')
-          .style('box-shadow', '0 2px 9px rgba(0,0,0,0.10)')
+          .style('box-shadow', '0 6px 22px rgba(0,0,0,0.45)')
           .style('font-family', 'Lato, Arial, sans-serif')
           .style('line-height', '1.5');
 
@@ -2633,12 +2537,11 @@ async function loadRawCatalogue() {
             .attr('x2', grid7PeakX)
             .attr('y1', grid7PeakY - 8)
             .attr('y2', Math.max(0, grid7PeakY - 35))
-            .attr('stroke', '#555')
+            .attr('stroke', PRUSSIAN.textMuted)
             .attr('stroke-width', 0.8);
         }
       }
 
-      // 8. STICKY HERTZSPRUNG-RUSSELL DIAGRAM WITH FAST SPOTLIGHT MASK
       const bpRpExtent = d3.extent(hrStars, (d) => d.bpRp);
       const absMagExtent = d3.extent(hrStars, (d) => d.absMag);
 
@@ -2687,14 +2590,14 @@ async function loadRawCatalogue() {
         .call((g) =>
           g
             .selectAll('line')
-            .attr('stroke', '#dddddd')
+            .attr('stroke', PRUSSIAN.gridStroke)
             .attr('stroke-dasharray', '2,4')
         );
 
       hrPlot
         .append('g')
         .attr('class', 'hr-stars-layer')
-        .attr('opacity', 0.88)
+        .attr('opacity', 0.9)
         .selectAll('circle')
         .data(hrStars)
         .join('circle')
@@ -2780,14 +2683,14 @@ async function loadRawCatalogue() {
         .attr('y', 0)
         .attr('width', hrWidth)
         .attr('height', hrHeight)
-        .attr('fill', 'rgba(255, 255, 255, 0.82)')
+        .attr('fill', 'rgba(4, 14, 30, 0.78)')
         .attr('mask', 'url(#hr-spotlight-mask)');
 
       const spotlightOutline = veilLayer
         .append('path')
         .attr('fill', 'none')
-        .attr('stroke', 'rgba(23, 23, 23, 0.25)')
-        .attr('stroke-width', 1)
+        .attr('stroke', 'rgba(140, 224, 255, 0.42)')
+        .attr('stroke-width', 1.1)
         .attr('stroke-dasharray', '4,4')
         .attr('d', '');
 
@@ -2836,12 +2739,13 @@ async function loadRawCatalogue() {
         .style('display', 'none')
         .style('z-index', '99999')
         .style('pointer-events', 'none')
-        .style('background', '#ffffff')
-        .style('color', '#242424')
-        .style('border', '1px solid #dedede')
+        .style('background', PRUSSIAN.surface)
+        .style('color', PRUSSIAN.textPrimary)
+        .style('border', `1px solid ${PRUSSIAN.borderStrong}`)
+        .style('border-radius', '3px')
         .style('padding', '9px 13px')
         .style('min-width', '145px')
-        .style('box-shadow', '0 2px 9px rgba(0,0,0,0.10)')
+        .style('box-shadow', '0 6px 22px rgba(0,0,0,0.45)')
         .style('font-family', 'Lato, Arial, sans-serif')
         .style('line-height', '1.25');
 
@@ -2886,6 +2790,12 @@ async function loadRawCatalogue() {
       const stepCards = Array.from(
         scrollySection.querySelectorAll('.hr-step-card')
       );
+      stepCards.forEach((card) => {
+        card.style.background = PRUSSIAN.surfaceCard;
+        card.style.color = PRUSSIAN.textPrimary;
+        card.style.borderColor = PRUSSIAN.borderStrong;
+      });
+
       let activeCard = null;
       let scrollTicking = false;
 
@@ -2922,20 +2832,19 @@ async function loadRawCatalogue() {
       window.addEventListener('resize', onScrollOrResize, { passive: true });
       syncHrScrollStep();
 
-      // 9. DATA NOTES
       const note = document.createElement('div');
       note.style.cssText = `
         max-width: 900px;
         margin: 0 auto;
         padding: 18px 12px;
-        border-top: 1px solid #ddd;
+        border-top: 1px solid ${PRUSSIAN.borderSubtle};
         font-family: Lato, Arial, sans-serif;
         font-size: 12px;
         line-height: 1.8;
-        color: #777;
+        color: ${PRUSSIAN.textMuted};
       `;
       note.innerHTML = `
-        <strong>DATA NOTES</strong><br>
+        <strong style="color:${PRUSSIAN.textSecondary};">DATA NOTES</strong><br>
         Temperature and radius distribution: ${temperatureStars.length.toLocaleString(
           'en-IN'
         )} stars with valid temperature and luminosity estimates.<br>
@@ -2956,6 +2865,13 @@ async function loadRawCatalogue() {
     const ch3ResetBtn = document.getElementById('ch3-reset-view');
 
     if (ch3Mount) {
+      ch3Mount.style.backgroundColor = PRUSSIAN.bg;
+      if (ch3ResetBtn) {
+        ch3ResetBtn.style.background = PRUSSIAN.surface;
+        ch3ResetBtn.style.color = PRUSSIAN.textPrimary;
+        ch3ResetBtn.style.borderColor = PRUSSIAN.borderStrong;
+      }
+
       try {
         const coneStarsRaw = (Array.isArray(rows) ? rows : [])
           .map((d) => {
@@ -3095,24 +3011,6 @@ async function loadRawCatalogue() {
           .range([24, 3.2])
           .clamp(true);
 
-        const starfieldHexScale = d3
-          .scaleLinear()
-          .domain([-0.3, 0.2, 0.7, 1.3, 2.2, 3.6])
-          .range([
-            '#5425C5',
-            '#45B9F2',
-            '#DFC49A',
-            '#F5CF42',
-            '#E88724',
-            '#B8330A',
-          ])
-          .interpolate(d3.interpolateRgb)
-          .clamp(true);
-
-        const greyHex = '#A8AEB8';
-        const getStarHex = (bpRp) =>
-          Number.isFinite(bpRp) ? starfieldHexScale(bpRp) : greyHex;
-
         const starPositions = centered.map((d) => {
           const x = d.cxRel * discScale;
           const z = -d.cyRel * discScale;
@@ -3122,7 +3020,7 @@ async function loadRawCatalogue() {
         });
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#06080c');
+        scene.background = new THREE.Color(PRUSSIAN.bg);
 
         const rect0 = ch3Mount.getBoundingClientRect();
         const initialWidth = Math.max(400, Math.round(rect0.width) || 1192);
@@ -3172,18 +3070,18 @@ async function loadRawCatalogue() {
         const floorGrid = new THREE.GridHelper(
           boxHalf * 2,
           gridDivs,
-          '#334155',
-          '#1e293b'
+          '#244A7A',
+          '#112847'
         );
         floorGrid.position.y = 0;
         coordGroup.add(floorGrid);
 
         const wallLineMat = new THREE.LineBasicMaterial({
-          color: '#1e293b',
+          color: '#132C4E',
           transparent: true,
-          opacity: 0.72,
+          opacity: 0.78,
         });
-        const wallFrameMat = new THREE.LineBasicMaterial({ color: '#475569' });
+        const wallFrameMat = new THREE.LineBasicMaterial({ color: '#2E5B94' });
         const wallSegs = [];
 
         for (let i = 0; i <= gridDivs; i++) {
@@ -3230,7 +3128,7 @@ async function loadRawCatalogue() {
         function makeCoordLabelSprite(
           text,
           fontSize = 26,
-          color = '#cbd5e1',
+          color = PRUSSIAN.textSecondary,
           scaleW = 1.9,
           scaleH = 0.46
         ) {
@@ -3269,7 +3167,7 @@ async function loadRawCatalogue() {
           const lbl = makeCoordLabelSprite(
             `${pcVal.toLocaleString('en-IN')} pc`,
             24,
-            '#e2e8f0',
+            PRUSSIAN.textPrimary,
             1.75,
             0.42
           );
@@ -3280,7 +3178,7 @@ async function loadRawCatalogue() {
         const yAxisTitle = makeCoordLabelSprite(
           'Y · Distance (pc)',
           26,
-          '#f8fafc',
+          '#8CE0FF',
           2.4,
           0.52
         );
@@ -3301,7 +3199,7 @@ async function loadRawCatalogue() {
           const lbl = makeCoordLabelSprite(
             `${signStr}${degVal.toFixed(1)}°`,
             22,
-            '#94a3b8',
+            PRUSSIAN.textMuted,
             1.45,
             0.38
           );
@@ -3312,7 +3210,7 @@ async function loadRawCatalogue() {
         const xAxisTitle = makeCoordLabelSprite(
           'X · ΔRA sky offset (°)',
           25,
-          '#f8fafc',
+          '#8CE0FF',
           2.6,
           0.5
         );
@@ -3331,7 +3229,7 @@ async function loadRawCatalogue() {
           const lbl = makeCoordLabelSprite(
             `${signStr}${degVal.toFixed(1)}°`,
             22,
-            '#94a3b8',
+            PRUSSIAN.textMuted,
             1.45,
             0.38
           );
@@ -3342,7 +3240,7 @@ async function loadRawCatalogue() {
         const zAxisTitle = makeCoordLabelSprite(
           'Z · ΔDec sky offset (°)',
           25,
-          '#f8fafc',
+          '#8CE0FF',
           2.7,
           0.5
         );
@@ -3368,7 +3266,7 @@ async function loadRawCatalogue() {
           ptPositions[i * 3 + 1] = s.y;
           ptPositions[i * 3 + 2] = s.z;
 
-          cA.set(getStarHex(s.bpRp));
+          cA.set(getBprpCss(s.bpRp));
           ptColors[i * 3] = cA.r;
           ptColors[i * 3 + 1] = cA.g;
           ptColors[i * 3 + 2] = cA.b;
@@ -3419,7 +3317,7 @@ async function loadRawCatalogue() {
 
         const hoverBorderGeo = new THREE.RingGeometry(0.84, 1.0, 32);
         const hoverBorderMat = new THREE.MeshBasicMaterial({
-          color: '#ffffff',
+          color: '#8CE0FF',
           side: THREE.DoubleSide,
           transparent: true,
           opacity: 0.95,
@@ -3437,14 +3335,14 @@ async function loadRawCatalogue() {
           .style('display', 'none')
           .style('z-index', '99999')
           .style('pointer-events', 'none')
-          .style('background', '#ffffff')
-          .style('color', '#171717')
-          .style('border', '1px solid #dedede')
+          .style('background', PRUSSIAN.surface)
+          .style('color', PRUSSIAN.textPrimary)
+          .style('border', `1px solid ${PRUSSIAN.borderStrong}`)
           .style('border-radius', '3px')
           .style('padding', '12px 15px')
           .style('min-width', '195px')
           .style('max-width', '260px')
-          .style('box-shadow', '0 3px 14px rgba(0, 0, 0, 0.12)')
+          .style('box-shadow', '0 6px 22px rgba(0, 0, 0, 0.45)')
           .style('font-family', 'Lato, Arial, sans-serif')
           .style('line-height', '1.7');
 
@@ -3471,13 +3369,13 @@ async function loadRawCatalogue() {
             .style('font-size', '14px')
             .style('font-weight', '700')
             .style('margin-bottom', '6px')
-            .style('color', '#171717')
+            .style('color', PRUSSIAN.textPrimary)
             .text(star.name || `Gaia DR3 ${star.id}`);
 
           ch3Tooltip
             .append('div')
             .style('font-size', '12px')
-            .style('color', '#171717')
+            .style('color', PRUSSIAN.textSecondary)
             .text(
               `Distance: ${star.distPc.toFixed(
                 1
@@ -3487,7 +3385,7 @@ async function loadRawCatalogue() {
           ch3Tooltip
             .append('div')
             .style('font-size', '12px')
-            .style('color', '#555555')
+            .style('color', PRUSSIAN.textMuted)
             .text(`Absolute G mag: ${absText}`);
 
           ch3Tooltip.style('display', 'block');
@@ -3666,7 +3564,7 @@ async function loadRawCatalogue() {
         animateCh3();
       } catch (ch3Err) {
         console.error('Chapter 03 error:', ch3Err);
-        ch3Mount.innerHTML = `<div style="padding:48px 24px;color:#fca5a5;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 03 render error: ${
+        ch3Mount.innerHTML = `<div style="padding:48px 24px;color:#CE7A8A;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 03 render error: ${
           ch3Err && ch3Err.message ? ch3Err.message : String(ch3Err)
         }</div>`;
       }
@@ -3684,6 +3582,9 @@ async function loadRawCatalogue() {
     const calloutLayer = document.getElementById('ch3-callout-layer');
 
     if (coneSection && coneFrame && coneCanvas && calloutLayer) {
+      coneSection.style.backgroundColor = PRUSSIAN.bg;
+      coneFrame.style.backgroundColor = PRUSSIAN.bg;
+
       try {
         const clampNum = (val, min, max) => Math.min(max, Math.max(min, val));
 
@@ -3798,20 +3699,6 @@ async function loadRawCatalogue() {
           .range([20, 2])
           .clamp(true);
 
-        const lookbackHexScale = d3
-          .scaleLinear()
-          .domain([-0.3, 0.2, 0.7, 1.3, 2.2, 3.6])
-          .range([
-            '#5425C5',
-            '#45B9F2',
-            '#DFC49A',
-            '#F5CF42',
-            '#E88724',
-            '#B8330A',
-          ])
-          .interpolate(d3.interpolateRgb)
-          .clamp(true);
-
         const getEraIndexForLy = (ly) => {
           for (let i = 0; i < milestones.length; i++) {
             const isLast = i === milestones.length - 1;
@@ -3846,9 +3733,7 @@ async function loadRawCatalogue() {
           const basePointSize = s.absMag != null ? absMagToSize(s.absMag) : 8.0;
           const sizeVariation = 0.92 + hash(idx + 1901) * 0.16;
           const pointSize = basePointSize * sizeVariation;
-          const colorHex = Number.isFinite(s.bpRp)
-            ? lookbackHexScale(s.bpRp)
-            : '#A8AEB8';
+          const colorHex = getBprpCss(s.bpRp);
           return { ...s, eraIdx, x, y, z, pointSize, colorHex };
         });
 
@@ -3861,7 +3746,7 @@ async function loadRawCatalogue() {
         });
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color('#06080c');
+        scene.background = new THREE.Color(PRUSSIAN.bg);
 
         let width = 1120;
         let height = 620;
@@ -3881,9 +3766,9 @@ async function loadRawCatalogue() {
 
         const tunnelGroup = new THREE.Group();
         const ringMat = new THREE.LineBasicMaterial({
-          color: '#334155',
+          color: '#1E3A63',
           transparent: true,
-          opacity: 0.35,
+          opacity: 0.45,
         });
         const ringSegments = 72;
         const ringCount = 22;
@@ -3997,7 +3882,7 @@ async function loadRawCatalogue() {
 
         const hoverRingGeo = new THREE.RingGeometry(0.84, 1.0, 32);
         const hoverRingMat = new THREE.MeshBasicMaterial({
-          color: '#ffffff',
+          color: '#8CE0FF',
           side: THREE.DoubleSide,
           transparent: true,
           opacity: 0.95,
@@ -4021,14 +3906,15 @@ async function loadRawCatalogue() {
           left: '50%',
           top: '50%',
           transform: 'translate(-50%, -50%)',
-          background: '#ffffff',
-          color: '#171717',
-          borderRadius: '2px',
+          background: PRUSSIAN.surfaceCard,
+          color: PRUSSIAN.textPrimary,
+          border: `1px solid ${PRUSSIAN.borderStrong}`,
+          borderRadius: '3px',
           padding: '16px 22px',
           minWidth: '240px',
           maxWidth: '320px',
           textAlign: 'center',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.55)',
           fontFamily: 'Lato, Arial, sans-serif',
           pointerEvents: 'none',
         });
@@ -4043,15 +3929,15 @@ async function loadRawCatalogue() {
 
           const m = milestoneMeta[clampedIdx];
           centeredCard.innerHTML = `
-            <div style="font-size:12px;color:#525252;margin-bottom:4px;">${
+            <div style="font-size:12px;color:#8CE0FF;margin-bottom:4px;">${
               m.yearsText
             } · ~${m.anchorLy.toLocaleString('en-IN')} ly</div>
-            <div style="font-size:18px;font-weight:700;line-height:1.25;color:#111111;margin-bottom:6px;">${
-              m.period
-            }</div>
-            <div style="font-size:13px;color:#525252;">${m.starCount.toLocaleString(
-              'en-IN'
-            )} stars in period</div>
+            <div style="font-size:18px;font-weight:700;line-height:1.25;color:${
+              PRUSSIAN.textPrimary
+            };margin-bottom:6px;">${m.period}</div>
+            <div style="font-size:13px;color:${
+              PRUSSIAN.textMuted
+            };">${m.starCount.toLocaleString('en-IN')} stars in period</div>
           `;
         }
 
@@ -4062,14 +3948,14 @@ async function loadRawCatalogue() {
           .style('display', 'none')
           .style('z-index', '99999')
           .style('pointer-events', 'none')
-          .style('background', '#ffffff')
-          .style('color', '#171717')
-          .style('border', '1px solid #dedede')
+          .style('background', PRUSSIAN.surface)
+          .style('color', PRUSSIAN.textPrimary)
+          .style('border', `1px solid ${PRUSSIAN.borderStrong}`)
           .style('border-radius', '3px')
           .style('padding', '12px 15px')
           .style('min-width', '195px')
           .style('max-width', '260px')
-          .style('box-shadow', '0 3px 14px rgba(0, 0, 0, 0.12)')
+          .style('box-shadow', '0 6px 22px rgba(0, 0, 0, 0.45)')
           .style('font-family', 'Lato, Arial, sans-serif')
           .style('line-height', '1.7');
 
@@ -4091,26 +3977,26 @@ async function loadRawCatalogue() {
             .style('font-size', '14px')
             .style('font-weight', '700')
             .style('margin-bottom', '6px')
-            .style('color', '#171717')
+            .style('color', PRUSSIAN.textPrimary)
             .text(star.name || `Gaia DR3 ${star.id}`);
 
           ch3bTooltip
             .append('div')
             .style('font-size', '12px')
-            .style('color', '#171717')
+            .style('color', PRUSSIAN.textSecondary)
             .text(`Lookback: ${star.ly.toFixed(1)} ly`);
 
           ch3bTooltip
             .append('div')
             .style('font-size', '12px')
-            .style('color', '#555555')
+            .style('color', PRUSSIAN.textMuted)
             .text(`Absolute G mag: ${absText}`);
 
           if (eraLabel) {
             ch3bTooltip
               .append('div')
               .style('font-size', '11px')
-              .style('color', '#737373')
+              .style('color', '#8CE0FF')
               .text(eraLabel);
           }
 
@@ -4278,7 +4164,7 @@ async function loadRawCatalogue() {
 
         function animateCone() {
           requestAnimationFrame(animateCone);
-          smoothedProgress += (targetProgress - smoothedProgress) * 0.05;
+          smoothedProgress += (targetProgress - smoothedProgress) * 0.08;
           updateTunnel(smoothedProgress);
           renderer.render(scene, camera);
         }
@@ -4286,7 +4172,7 @@ async function loadRawCatalogue() {
         animateCone();
       } catch (ch3bErr) {
         console.error('Chapter 03B error:', ch3bErr);
-        coneFrame.innerHTML = `<div style="padding:48px 24px;color:#fca5a5;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 03B render error: ${
+        coneFrame.innerHTML = `<div style="padding:48px 24px;color:#CE7A8A;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 03B render error: ${
           ch3bErr && ch3bErr.message ? ch3bErr.message : String(ch3bErr)
         }</div>`;
       }
@@ -4298,6 +4184,8 @@ async function loadRawCatalogue() {
     const ch4Mount = document.getElementById('ch4-starfield-mount');
 
     if (ch4Mount) {
+      ch4Mount.style.backgroundColor = PRUSSIAN.bg;
+
       try {
         const ch4Clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
         const ch4Smooth = (v) => {
@@ -4427,8 +4315,7 @@ async function loadRawCatalogue() {
 
         const ch4ScrollSection = document.createElement('div');
         ch4ScrollSection.className = 'ch4-starfield-scrolly';
-        ch4ScrollSection.style.cssText =
-          'position:relative;width:100%;height:420vh;background:#FFFFFF;';
+        ch4ScrollSection.style.cssText = `position:relative;width:100%;height:260vh;background:${PRUSSIAN.bg};`;
 
         const ch4Sticky = document.createElement('div');
         ch4Sticky.className = 'ch4-starfield-sticky';
@@ -4442,7 +4329,7 @@ async function loadRawCatalogue() {
           'align-items:center',
           'justify-content:center',
           'overflow:hidden',
-          'background:#FFFFFF',
+          `background:${PRUSSIAN.bg}`,
         ].join(';');
 
         const ch4ResetBtn = document.createElement('button');
@@ -4455,16 +4342,16 @@ async function loadRawCatalogue() {
           'right:24px',
           'z-index:15',
           'padding:9px 14px',
-          'background:#FFFFFF',
-          'color:#171717',
-          'border:1px solid #171717',
-          'border-radius:2px',
+          `background:${PRUSSIAN.surface}`,
+          `color:${PRUSSIAN.textPrimary}`,
+          `border:1px solid ${PRUSSIAN.borderStrong}`,
+          'border-radius:3px',
           "font-family:'Lato', Arial, sans-serif",
           'font-size:14px',
           'font-weight:600',
           'line-height:1.2',
           'cursor:pointer',
-          'box-shadow:0 2px 10px rgba(0, 0, 0, 0.08)',
+          'box-shadow:0 4px 16px rgba(0, 0, 0, 0.35)',
         ].join(';');
         ch4Sticky.appendChild(ch4ResetBtn);
 
@@ -4507,7 +4394,7 @@ async function loadRawCatalogue() {
         });
         const ch4SnapRing = el('circle', {
           fill: 'none',
-          stroke: '#FFFFFF',
+          stroke: '#8CE0FF',
           'stroke-width': '1.6',
           r: '9',
           opacity: '0',
@@ -4586,12 +4473,12 @@ async function loadRawCatalogue() {
 
         ch4BaseCtx.beginPath();
         ch4BaseCtx.arc(cx, cy, discRadius, 0, Math.PI * 2);
-        ch4BaseCtx.strokeStyle = '#365680';
+        ch4BaseCtx.strokeStyle = '#244A7A';
         ch4BaseCtx.lineWidth = 1.5;
         ch4BaseCtx.stroke();
         ch4BaseCtx.beginPath();
         ch4BaseCtx.arc(cx, cy, discRadius + 7, 0, Math.PI * 2);
-        ch4BaseCtx.strokeStyle = '#CBD5E1';
+        ch4BaseCtx.strokeStyle = 'rgba(140, 224, 255, 0.24)';
         ch4BaseCtx.lineWidth = 1;
         ch4BaseCtx.stroke();
 
@@ -4607,14 +4494,14 @@ async function loadRawCatalogue() {
             cx + Math.cos(angle) * (discRadius + (major ? 7 : 3.5)),
             cy + Math.sin(angle) * (discRadius + (major ? 7 : 3.5))
           );
-          ch4BaseCtx.strokeStyle = major ? '#475569' : '#94A3B8';
+          ch4BaseCtx.strokeStyle = major ? '#94A3B8' : '#475569';
           ch4BaseCtx.lineWidth = major ? 1.1 : 0.8;
           ch4BaseCtx.stroke();
         }
 
         ch4BaseCtx.save();
         ch4BaseCtx.font = '16px Lato, sans-serif';
-        ch4BaseCtx.fillStyle = '#334155';
+        ch4BaseCtx.fillStyle = PRUSSIAN.textSecondary;
         ch4BaseCtx.textAlign = 'center';
         ch4BaseCtx.fillText('−DEC (SOUTH)', cx, cy - discRadius - 14);
         ch4BaseCtx.fillText('+DEC (NORTH)', cx, cy + discRadius + 28);
@@ -4627,9 +4514,9 @@ async function loadRawCatalogue() {
         const ch4Card = document.createElement('article');
         ch4Card.className = 'ch4-float-card';
         ch4Card.innerHTML = `
-          <h2>Connecting the Dots</h2>
-          <p>The constellations most familiar to us today belong to a system of 88 officially recognised regions of the sky.</p>
-          <p>These are the constellations used by modern astronomers. They give every part of the night sky a recognised name and boundary.</p>
+          <h2 style="color:${PRUSSIAN.textPrimary};">Connecting the Dots</h2>
+          <p style="color:${PRUSSIAN.textSecondary};">The constellations most familiar to us today belong to a system of 88 officially recognised regions of the sky.</p>
+          <p style="color:${PRUSSIAN.textSecondary};">These are the constellations used by modern astronomers. They give every part of the night sky a recognised name and boundary.</p>
         `;
         Object.assign(ch4Card.style, {
           position: 'absolute',
@@ -4637,11 +4524,11 @@ async function loadRawCatalogue() {
           top: '0',
           width: 'min(580px,calc(100vw - 36px))',
           padding: '36px 42px 32px',
-          background: 'rgba(255,255,255,.97)',
-          color: '#171717',
-          border: '1px solid rgba(23,23,23,.54)',
+          background: PRUSSIAN.surfaceCard,
+          color: PRUSSIAN.textPrimary,
+          border: `1px solid ${PRUSSIAN.borderStrong}`,
           borderRadius: '3px',
-          boxShadow: '0 18px 54px rgba(3,9,19,.28)',
+          boxShadow: '0 22px 60px rgba(0, 0, 0, 0.55)',
           fontFamily: 'Lato,Arial,sans-serif',
           fontSize: '16px',
           opacity: '0',
@@ -4657,8 +4544,7 @@ async function loadRawCatalogue() {
         const ch4Tooltip = document.createElement('div');
         ch4Tooltip.className = 'ch4-star-tooltip';
         ch4Tooltip.setAttribute('role', 'status');
-        ch4Tooltip.style.cssText =
-          'position:absolute;display:none;z-index:12;pointer-events:none;background:#FFFFFF;color:#111111;border:1px solid #222;padding:10px 13px;min-width:180px;max-width:240px;font:16px/1.5 Lato,Arial,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.18);';
+        ch4Tooltip.style.cssText = `position:absolute;display:none;z-index:12;pointer-events:none;background:${PRUSSIAN.surface};color:${PRUSSIAN.textPrimary};border:1px solid ${PRUSSIAN.borderStrong};border-radius:3px;padding:10px 13px;min-width:180px;max-width:240px;font:16px/1.5 Lato,Arial,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.45);`;
         ch4Disc.appendChild(ch4Tooltip);
 
         let ch4HoveredStar = null;
@@ -4681,452 +4567,317 @@ async function loadRawCatalogue() {
           });
         }
 
-        const ch4ValidStars = allStars.filter(
-          (s) => Number.isFinite(s.x) && Number.isFinite(s.y)
-        );
-        const ch4Delaunay = ch4ValidStars.length
-          ? d3.Delaunay.from(
-              ch4ValidStars,
-              (d) => d.x,
-              (d) => d.y
-            )
-          : null;
-
-        function ch4FindStar(x, y, snapRadius = 24) {
-          if (!ch4Delaunay) return null;
-          if (Math.hypot(x - cx, y - cy) > discRadius + 8) return null;
-          const idx = ch4Delaunay.find(x, y);
-          if (idx < 0) return null;
-          const candidate = ch4ValidStars[idx];
-          const distance = Math.hypot(candidate.x - x, candidate.y - y);
-          const effectiveSnap = Math.max(
-            snapRadius,
-            Math.min(30, (candidate.radius || 1.5) + 12)
-          );
-          return distance <= effectiveSnap ? candidate : null;
+        function ch4NearestStar(px, py) {
+          let best = null;
+          let bestDistance = 24;
+          for (const star of stars) {
+            if (!Number.isFinite(star.x) || !Number.isFinite(star.y)) continue;
+            const distance = Math.hypot(star.x - px, star.y - py);
+            if (distance <= bestDistance) {
+              best = star;
+              bestDistance = distance;
+            }
+          }
+          return best;
         }
 
-        function ch4ShowTooltip(star, pinned = false) {
+        function ch4ShowTooltip(star, px, py) {
           if (!star) {
             ch4Tooltip.style.display = 'none';
             ch4SnapRing.setAttribute('opacity', '0');
             return;
           }
+          const meta = ch4StarMeta.get(star.id) || {};
+          const name = meta.name || star.name || `Gaia DR3 ${star.id}`;
+          const constellation =
+            meta.constellation ||
+            constellationById.get(star.id) ||
+            'Unassigned';
+          const isConstellationMatched =
+            Boolean(ch4ActiveConstellation) &&
+            constellation === ch4ActiveConstellation;
+          ch4Tooltip.innerHTML = `<div style="font-size:16px;font-weight:700;margin-bottom:4px;color:${
+            PRUSSIAN.textPrimary
+          };">${name}</div><div style="font-size:16px;color:${
+            PRUSSIAN.textSecondary
+          };">${constellation}</div>${
+            isConstellationMatched
+              ? `<div style="font-size:12px;color:#8CE0FF;margin-top:4px;">Selected constellation</div>`
+              : ''
+          }`;
+          ch4Tooltip.style.display = 'block';
+          const rect = ch4Disc.getBoundingClientRect();
+          const tipRect = ch4Tooltip.getBoundingClientRect();
+          const leftPx = (px / W) * rect.width + 14;
+          const topPx = (py / H) * rect.height - 12;
+          const maxLeft = Math.max(8, rect.width - tipRect.width - 8);
+          const maxTop = Math.max(8, rect.height - tipRect.height - 8);
+          ch4Tooltip.style.left = `${ch4Clamp(leftPx, 8, maxLeft)}px`;
+          ch4Tooltip.style.top = `${ch4Clamp(topPx, 8, maxTop)}px`;
 
-          ch4SnapRing.setAttribute('cx', String(star.x));
-          ch4SnapRing.setAttribute('cy', String(star.y));
+          const snapX = Number.isFinite(star.x) ? star.x : px;
+          const snapY = Number.isFinite(star.y) ? star.y : py;
+          ch4SnapRing.setAttribute('cx', String(snapX));
+          ch4SnapRing.setAttribute('cy', String(snapY));
           ch4SnapRing.setAttribute(
             'r',
-            String(Math.max(8, (star.radius || 1.5) + 5))
+            String(Math.max(9, (star.radius || 3) + 6))
           );
-          ch4SnapRing.setAttribute('stroke-width', pinned ? '2.0' : '1.4');
           ch4SnapRing.setAttribute('opacity', '1');
-
-          const meta = ch4StarMeta.get(star.id) || {
-            name: `Gaia DR3 ${star.id}`,
-            constellation: 'Unassigned',
-          };
-          ch4Tooltip.replaceChildren();
-          const nameEl = document.createElement('div');
-          nameEl.style.cssText = 'font-weight:700;font-size:16px;';
-          nameEl.textContent = meta.name;
-          const constellationEl = document.createElement('div');
-          constellationEl.style.cssText =
-            'color:#555;margin-top:2px;font-size:16px;';
-          constellationEl.textContent = `Constellation: ${meta.constellation}`;
-          ch4Tooltip.append(nameEl, constellationEl);
-          ch4Tooltip.dataset.pinned = pinned ? 'true' : 'false';
-          ch4Tooltip.style.display = 'block';
-
-          const rect = ch4Disc.getBoundingClientRect();
-          const left = ch4Clamp(
-            (star.x / W) * rect.width + 16,
-            8,
-            rect.width - 250
-          );
-          const top = ch4Clamp(
-            (star.y / H) * rect.height + 16,
-            8,
-            rect.height - 86
-          );
-          ch4Tooltip.style.left = `${left}px`;
-          ch4Tooltip.style.top = `${top}px`;
         }
 
-        function tracePolygon(ctx, pts) {
-          if (!pts || pts.length < 3) return;
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) {
-            ctx.lineTo(pts[i].x, pts[i].y);
-          }
-          ctx.closePath();
-        }
-
-        function drawChapter04Selection() {
+        function ch4ClearSelectionOverlay() {
           ch4SelectionCtx.clearRect(0, 0, W, H);
-          if (!ch4ActiveConstellation) return;
-
-          const hull = constellationHulls.get(ch4ActiveConstellation);
-
-          ch4SelectionCtx.save();
-          ch4SelectionCtx.beginPath();
-          ch4SelectionCtx.arc(cx, cy, discRadius, 0, Math.PI * 2);
-          if (hull) {
-            tracePolygon(ch4SelectionCtx, hull);
-            ch4SelectionCtx.fillStyle = 'rgba(2, 8, 20, 0.72)';
-            ch4SelectionCtx.fill('evenodd');
-
-            ch4SelectionCtx.beginPath();
-            tracePolygon(ch4SelectionCtx, hull);
-            ch4SelectionCtx.strokeStyle = 'rgba(147, 213, 255, 0.92)';
-            ch4SelectionCtx.lineWidth = 1.6;
-            ch4SelectionCtx.stroke();
-          } else {
-            ch4SelectionCtx.fillStyle = 'rgba(2, 8, 20, 0.72)';
-            ch4SelectionCtx.fill();
-          }
-          ch4SelectionCtx.restore();
         }
 
-        ch4BaseCanvas.style.cursor = 'crosshair';
-        ch4BaseCanvas.addEventListener('pointermove', (event) => {
-          if (ch4PinnedStar) return;
-          const rect = ch4BaseCanvas.getBoundingClientRect();
-          const x = ((event.clientX - rect.left) / rect.width) * W;
-          const y = ((event.clientY - rect.top) / rect.height) * H;
-          const snapped = ch4FindStar(x, y, 24);
-          if (snapped !== ch4HoveredStar) {
-            ch4HoveredStar = snapped;
-            ch4ShowTooltip(ch4HoveredStar, false);
-          }
-        });
-        ch4BaseCanvas.addEventListener('click', (event) => {
-          const rect = ch4BaseCanvas.getBoundingClientRect();
-          const x = ((event.clientX - rect.left) / rect.width) * W;
-          const y = ((event.clientY - rect.top) / rect.height) * H;
-          const hit = ch4FindStar(x, y, 28);
-          if (hit && ch4PinnedStar === hit) {
-            ch4PinnedStar = null;
-            ch4HoveredStar = hit;
-            ch4ShowTooltip(ch4HoveredStar, false);
-          } else if (hit) {
-            ch4PinnedStar = hit;
-            ch4ShowTooltip(hit, true);
-          } else {
-            ch4PinnedStar = null;
-            ch4HoveredStar = null;
-            ch4ShowTooltip(null);
-          }
-        });
-        ch4BaseCanvas.addEventListener('pointerleave', () => {
-          ch4HoveredStar = null;
-          if (!ch4PinnedStar) ch4ShowTooltip(null);
-        });
-
-        function drawChapter04Constellations() {
+        function ch4DrawConstellationOverlay() {
           ch4LineCtx.clearRect(0, 0, W, H);
+          const edges = ch4ActiveConstellation
+            ? ch4ConstellationEdges.filter(
+                (edge) => edge.constellation === ch4ActiveConstellation
+              )
+            : ch4ConstellationEdges;
+          const hull = ch4ActiveConstellation
+            ? constellationHulls.get(ch4ActiveConstellation)
+            : null;
+          if (!edges.length && !hull) return;
+
           ch4LineCtx.save();
           ch4LineCtx.beginPath();
           ch4LineCtx.arc(cx, cy, discRadius, 0, Math.PI * 2);
           ch4LineCtx.clip();
 
-          ch4LineCtx.lineCap = 'round';
-          ch4LineCtx.lineJoin = 'round';
-          ch4LineCtx.shadowColor = 'rgba(105,196,255,.95)';
-          ch4LineCtx.shadowBlur = 9;
-          ch4LineCtx.strokeStyle = 'rgba(105,196,255,.34)';
-          ch4LineCtx.lineWidth = 1.35;
-          ch4LineCtx.beginPath();
-          for (const edge of ch4ConstellationEdges) {
-            ch4LineCtx.moveTo(edge.from.x, edge.from.y);
-            ch4LineCtx.lineTo(edge.to.x, edge.to.y);
+          if (hull && hull.length >= 3) {
+            ch4LineCtx.save();
+            ch4LineCtx.beginPath();
+            ch4LineCtx.moveTo(hull[0].x, hull[0].y);
+            for (let i = 1; i < hull.length; i++) {
+              ch4LineCtx.lineTo(hull[i].x, hull[i].y);
+            }
+            ch4LineCtx.closePath();
+            ch4LineCtx.fillStyle = 'rgba(140, 224, 255, 0.1)';
+            ch4LineCtx.fill();
+            ch4LineCtx.strokeStyle = 'rgba(140, 224, 255, 0.62)';
+            ch4LineCtx.lineWidth = 1.25;
+            ch4LineCtx.setLineDash([4, 4]);
+            ch4LineCtx.stroke();
+            ch4LineCtx.restore();
           }
-          ch4LineCtx.stroke();
 
-          ch4LineCtx.shadowBlur = 2;
-          ch4LineCtx.strokeStyle = 'rgba(177,225,255,.7)';
-          ch4LineCtx.lineWidth = 0.65;
-          ch4LineCtx.beginPath();
-          for (const edge of ch4ConstellationEdges) {
-            ch4LineCtx.moveTo(edge.from.x, edge.from.y);
-            ch4LineCtx.lineTo(edge.to.x, edge.to.y);
+          if (edges.length) {
+            ch4LineCtx.strokeStyle = ch4ActiveConstellation
+              ? 'rgba(140, 224, 255, 0.88)'
+              : 'rgba(180, 181, 220, 0.72)';
+            ch4LineCtx.lineWidth = ch4ActiveConstellation ? 1.8 : 1.1;
+            for (const edge of edges) {
+              ch4LineCtx.beginPath();
+              ch4LineCtx.moveTo(edge.from.x, edge.from.y);
+              ch4LineCtx.lineTo(edge.to.x, edge.to.y);
+              ch4LineCtx.stroke();
+            }
           }
-          ch4LineCtx.stroke();
           ch4LineCtx.restore();
         }
-        drawChapter04Constellations();
 
-        let ch4Raf = null;
-        let ch4SmoothedCardP = null;
-
-        function syncChapter04Starfield() {
-          ch4Raf = null;
-          const rect = ch4ScrollSection.getBoundingClientRect();
-          const maxScroll = Math.max(
-            1,
-            ch4ScrollSection.offsetHeight - window.innerHeight
-          );
-          const progress = ch4Clamp(-rect.top / maxScroll, 0, 1);
-
-          const rawCardProgress = ch4Clamp((progress - 0.04) / 0.62, 0, 1);
-          const cardProgress =
-            ch4SmoothedCardP == null
-              ? rawCardProgress
-              : lerp(ch4SmoothedCardP, rawCardProgress, 0.24);
-          ch4SmoothedCardP = cardProgress;
-
-          const cardHeight = ch4Card.offsetHeight || 210;
-          const stageHeight = ch4Sticky.clientHeight || window.innerHeight;
-          const centerY = Math.max(24, (stageHeight - cardHeight) / 2);
-          let cardY;
-          if (cardProgress < 0.34) {
-            cardY =
-              centerY +
-              (stageHeight + 30 - centerY) *
-                (1 - ch4Smooth(cardProgress / 0.34));
-          } else if (cardProgress < 0.66) {
-            cardY = centerY;
+        function ch4DrawSelectedConstellation(name) {
+          ch4ActiveConstellation = name || null;
+          ch4ClearSelectionOverlay();
+          ch4DrawConstellationOverlay();
+          if (ch4ActiveConstellation) {
+            ch4LineCanvas.style.opacity = '1';
           } else {
-            const exitT = ch4Smooth((cardProgress - 0.66) / 0.34);
-            cardY = centerY + (-cardHeight - 32 - centerY) * exitT;
+            ch4SyncScroll();
           }
-          const cardVisible = cardProgress > 0.015 && cardProgress < 1;
-          const cardOpacity = cardVisible
-            ? Math.min(1, cardProgress / 0.14, (1 - cardProgress) / 0.16)
-            : 0;
-          ch4Card.style.opacity = String(ch4Clamp(cardOpacity, 0, 1));
-          ch4Card.style.transform = `translate3d(-50%,${cardY.toFixed(1)}px,0)`;
-
-          const lineReveal = ch4Smooth((progress - 0.62) / 0.16);
-          ch4LineCanvas.style.opacity = String(lineReveal);
         }
 
-        function requestChapter04Sync() {
-          if (ch4Raf !== null) return;
-          ch4Raf = requestAnimationFrame(syncChapter04Starfield);
+        const ch4MatrixSection = document.createElement('section');
+        ch4MatrixSection.className = 'ch4-constellation-matrix';
+        ch4MatrixSection.setAttribute('aria-label', 'Constellation selector');
+        ch4MatrixSection.style.backgroundColor = PRUSSIAN.bg;
+
+        const ch4Grid = document.createElement('div');
+        ch4Grid.className = 'ch4-constellation-grid';
+        ch4Grid.setAttribute('role', 'group');
+        ch4Grid.setAttribute('aria-label', 'Constellations in the sky');
+
+        const ch4Items = [];
+        const ch4ConstellationCounts = new Map();
+        for (const star of stars) {
+          const constellation = constellationById.get(star.id);
+          if (constellation) {
+            ch4ConstellationCounts.set(
+              constellation,
+              (ch4ConstellationCounts.get(constellation) || 0) + 1
+            );
+          }
         }
-        window.addEventListener('scroll', requestChapter04Sync, {
-          passive: true,
-        });
-        window.addEventListener('resize', requestChapter04Sync, {
-          passive: true,
-        });
-        syncChapter04Starfield();
 
-        const ch4Matrix = document.createElement('section');
-        ch4Matrix.className = 'ch4-constellation-matrix';
-        ch4Matrix.setAttribute(
-          'aria-label',
-          'Constellations in the photographed sky'
-        );
-        const ch4MatrixGrid = document.createElement('div');
-        ch4MatrixGrid.className = 'ch4-constellation-grid';
-        const ch4ConstellationNames = [...constellationGroups.keys()].sort(
-          (a, b) => a.localeCompare(b)
-        );
+        const ch4Constellations = Array.from(
+          ch4ConstellationCounts.entries()
+        )
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .map(([name]) => name);
 
-        function resetChapter04Starfield() {
-          ch4ActiveConstellation = null;
+        function ch4SelectConstellation(name) {
+          const nextConstellation = ch4ActiveConstellation === name ? null : name;
+          ch4Items.forEach(({ button, name: itemName }) => {
+            const active = itemName === nextConstellation;
+            button.classList.toggle('is-active', active);
+            button.setAttribute('aria-pressed', String(active));
+            button.style.backgroundColor = active
+              ? PRUSSIAN.surfaceElevated
+              : PRUSSIAN.surface;
+            button.style.borderColor = active
+              ? '#8CE0FF'
+              : PRUSSIAN.borderSubtle;
+          });
+          ch4DrawSelectedConstellation(nextConstellation);
+        }
+
+        ch4Constellations.forEach((name) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'ch4-constellation-item';
+          button.setAttribute('aria-pressed', 'false');
+          button.style.backgroundColor = PRUSSIAN.surface;
+          button.style.color = PRUSSIAN.textPrimary;
+          button.style.border = `1px solid ${PRUSSIAN.borderSubtle}`;
+
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'ch4-constellation-item__label';
+          labelSpan.textContent = name;
+          labelSpan.style.color = PRUSSIAN.textPrimary;
+
+          const detailsSpan = document.createElement('span');
+          detailsSpan.className = 'ch4-constellation-item__details';
+          const count = ch4ConstellationCounts.get(name) || 0;
+          detailsSpan.textContent = `${count.toLocaleString(
+            'en-IN'
+          )} catalogue stars in this constellation.`;
+          detailsSpan.style.color = PRUSSIAN.textMuted;
+
+          button.append(labelSpan, detailsSpan);
+          button.addEventListener('click', () => ch4SelectConstellation(name));
+          ch4Grid.appendChild(button);
+          ch4Items.push({ button, name });
+        });
+
+        ch4ResetBtn.addEventListener('click', () => {
           ch4PinnedStar = null;
           ch4HoveredStar = null;
           ch4ShowTooltip(null);
-          ch4MatrixGrid
-            .querySelectorAll('.ch4-constellation-item')
-            .forEach((el) => {
-              el.classList.remove('is-active');
-              el.setAttribute('aria-pressed', 'false');
-            });
-          drawChapter04Selection();
+          ch4SelectConstellation(null);
+        });
+
+        ch4MatrixSection.appendChild(ch4Grid);
+        ch4Mount.appendChild(ch4MatrixSection);
+
+        function ch4PointerCoords(event) {
+          const rect = ch4BaseCanvas.getBoundingClientRect();
+          return {
+            px: ((event.clientX - rect.left) / (rect.width || 1)) * W,
+            py: ((event.clientY - rect.top) / (rect.height || 1)) * H,
+          };
         }
 
-        ch4ResetBtn.addEventListener('click', resetChapter04Starfield);
+        ch4BaseCanvas.addEventListener('pointermove', (event) => {
+          const { px, py } = ch4PointerCoords(event);
+          if (ch4PinnedStar) {
+            ch4ShowTooltip(
+              ch4PinnedStar,
+              ch4PinnedStar.x ?? px,
+              ch4PinnedStar.y ?? py
+            );
+            return;
+          }
+          const star = ch4NearestStar(px, py);
+          ch4HoveredStar = star;
+          ch4ShowTooltip(star, px, py);
+        });
 
-        for (const name of ch4ConstellationNames) {
-          const members = constellationGroups.get(name) || [];
-          const brightest = [...members]
-            .filter((d) => d.hasApparent)
-            .sort((a, b) => a.mag - b.mag)[0];
-          const item = document.createElement('button');
-          item.type = 'button';
-          item.className = 'ch4-constellation-item';
-          item.setAttribute('aria-pressed', 'false');
+        ch4BaseCanvas.addEventListener('click', (event) => {
+          const { px, py } = ch4PointerCoords(event);
+          const star = ch4NearestStar(px, py);
+          if (!star) {
+            ch4PinnedStar = null;
+            ch4ShowTooltip(null);
+            return;
+          }
+          ch4PinnedStar = ch4PinnedStar === star ? null : star;
+          ch4ShowTooltip(
+            ch4PinnedStar,
+            ch4PinnedStar ? ch4PinnedStar.x ?? px : px,
+            ch4PinnedStar ? ch4PinnedStar.y ?? py : py
+          );
+        });
 
-          const label = document.createElement('span');
-          label.className = 'ch4-constellation-item__label';
-          label.textContent = name;
+        ch4BaseCanvas.addEventListener('pointerleave', () => {
+          ch4HoveredStar = null;
+          if (!ch4PinnedStar) ch4ShowTooltip(null);
+        });
 
-          const details = document.createElement('span');
-          details.className = 'ch4-constellation-item__details';
-          details.textContent = brightest
-            ? `${members.length} stars · Brightest: ${
-                brightest.name || `Gaia DR3 ${brightest.id}`
-              }`
-            : `${members.length} stars`;
+        ch4DrawConstellationOverlay();
 
-          item.append(label, details);
-          item.addEventListener('click', () => {
-            const willActivate = ch4ActiveConstellation !== name;
-            resetChapter04Starfield();
-            if (willActivate) {
-              ch4ActiveConstellation = name;
-              item.classList.add('is-active');
-              item.setAttribute('aria-pressed', 'true');
-              drawChapter04Selection();
-            }
-          });
-          ch4MatrixGrid.appendChild(item);
+        function ch4SyncScroll() {
+          const rect = ch4ScrollSection.getBoundingClientRect();
+          const vh = window.innerHeight || 800;
+          const total = Math.max(1, rect.height - vh);
+          const progress = ch4Clamp(-rect.top / total, 0, 1);
+
+          const cardStart = 0.08;
+          const cardEnd = 0.72;
+          const cardT = ch4Clamp(
+            (progress - cardStart) / (cardEnd - cardStart),
+            0,
+            1
+          );
+          const cardH = ch4Card.offsetHeight || 220;
+          const stageH = ch4Sticky.offsetHeight || vh;
+          const startY = stageH + 24;
+          const centerY = Math.max(24, (stageH - cardH) * 0.5);
+          const endY = -cardH - 24;
+
+          let y;
+          let opacity = 0;
+          if (progress <= cardStart || progress >= cardEnd) {
+            y = progress <= cardStart ? startY : endY;
+            opacity = 0;
+          } else if (cardT < 0.28) {
+            const t = ch4Smooth(cardT / 0.28);
+            y = startY + (centerY - startY) * t;
+            opacity = ch4Clamp(t * 1.4, 0, 1);
+          } else if (cardT <= 0.72) {
+            y = centerY;
+            opacity = 1;
+          } else {
+            const t = ch4Smooth((cardT - 0.72) / 0.28);
+            y = centerY + (endY - centerY) * t;
+            opacity = ch4Clamp(1 - t * 1.4, 0, 1);
+          }
+
+          ch4Card.style.opacity = opacity.toFixed(3);
+          ch4Card.style.pointerEvents = opacity > 0.2 ? 'auto' : 'none';
+          ch4Card.style.transform = `translate3d(-50%, ${y.toFixed(1)}px, 0)`;
+
+          if (!ch4ActiveConstellation) {
+            const lineProgress = ch4Clamp((progress - 0.35) / 0.4, 0, 1);
+            ch4LineCanvas.style.opacity = ch4Smooth(lineProgress).toFixed(3);
+          }
         }
 
-        ch4Matrix.appendChild(ch4MatrixGrid);
-        ch4Mount.appendChild(ch4Matrix);
+        window.addEventListener('scroll', ch4SyncScroll, { passive: true });
+        window.addEventListener('resize', ch4SyncScroll, { passive: true });
+        ch4SyncScroll();
       } catch (ch4Err) {
         console.error('Chapter 04 error:', ch4Err);
-        ch4Mount.innerHTML = `<div style="padding:48px 24px;color:#fca5a5;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 04 render error: ${
+        ch4Mount.innerHTML = `<div style="padding:48px 24px;color:#CE7A8A;font-family:'Lato',Arial,sans-serif;font-size:13px;">Chapter 04 render error: ${
           ch4Err && ch4Err.message ? ch4Err.message : String(ch4Err)
         }</div>`;
       }
     }
-    // --------------------------------------------------
-    // END CREDITS: DARKENED ZOOMED STARFIELD + PAN + COPY
-    // --------------------------------------------------
-    const creditsFooter = document.querySelector('footer.site-credits');
-    const creditsCanvas = document.getElementById('credits-starfield-canvas');
-    
-    if (creditsFooter && creditsCanvas) {
-      const creditsCtx = creditsCanvas.getContext('2d');
-      let credW = Math.max(320, creditsFooter.clientWidth || window.innerWidth || 1200);
-      let credH = Math.max(480, creditsFooter.clientHeight || 760);
-    
-      let credTargetPanX = 0;
-      let credTargetPanY = 0;
-      let credCurrentPanX = 0;
-      let credCurrentPanY = 0;
-      let credAnimating = false;
-    
-      function syncCreditsCanvasSize() {
-        credW = Math.max(320, creditsFooter.clientWidth || window.innerWidth || 1200);
-        credH = Math.max(480, creditsFooter.clientHeight || 760);
-        creditsCanvas.width = Math.round(credW * dpr);
-        creditsCanvas.height = Math.round(credH * dpr);
-      }
-    
-      function renderCreditsStarfield() {
-        if (!creditsCtx) return;
-        const baseSpan = Math.max(credW, credH);
-        const creditsZoom = (baseSpan / (discRadius * 1.18)) * 1.16;
-        const maxPanX = Math.max(28, discRadius * creditsZoom * 0.22);
-        const maxPanY = Math.max(28, discRadius * creditsZoom * 0.22);
-    
-        credTargetPanX = clamp(credTargetPanX, -maxPanX, maxPanX);
-        credTargetPanY = clamp(credTargetPanY, -maxPanY, maxPanY);
-        credCurrentPanX = clamp(credCurrentPanX, -maxPanX, maxPanX);
-        credCurrentPanY = clamp(credCurrentPanY, -maxPanY, maxPanY);
-    
-        drawZoomedStarfield(
-          creditsCtx,
-          credW,
-          credH,
-          credCurrentPanX,
-          credCurrentPanY,
-          creditsZoom,
-          0.42
-        );
-      }
-    
-      function stepCreditsPan() {
-        const dx = credTargetPanX - credCurrentPanX;
-        const dy = credTargetPanY - credCurrentPanY;
-        if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
-          credCurrentPanX = credTargetPanX;
-          credCurrentPanY = credTargetPanY;
-          renderCreditsStarfield();
-          credAnimating = false;
-          return;
-        }
-        credCurrentPanX += dx * 0.08;
-        credCurrentPanY += dy * 0.08;
-        renderCreditsStarfield();
-        requestAnimationFrame(stepCreditsPan);
-      }
-    
-      function startCreditsPan() {
-        if (!credAnimating) {
-          credAnimating = true;
-          requestAnimationFrame(stepCreditsPan);
-        }
-      }
-    
-      creditsFooter.addEventListener('pointermove', (event) => {
-        const rect = creditsFooter.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const baseSpan = Math.max(rect.width, rect.height);
-        const creditsZoom = (baseSpan / (discRadius * 1.18)) * 1.16;
-        const maxPanX = Math.max(28, discRadius * creditsZoom * 0.22);
-        const maxPanY = Math.max(28, discRadius * creditsZoom * 0.22);
-    
-        const nx = clamp(
-          ((event.clientX - rect.left) / rect.width) * 2 - 1,
-          -1,
-          1
-        );
-        const ny = clamp(
-          ((event.clientY - rect.top) / rect.height) * 2 - 1,
-          -1,
-          1
-        );
-        credTargetPanX = -nx * maxPanX;
-        credTargetPanY = -ny * maxPanY;
-        startCreditsPan();
-      });
-    
-      creditsFooter.addEventListener('pointerleave', () => {
-        credTargetPanX = 0;
-        credTargetPanY = 0;
-        startCreditsPan();
-      });
-    
-      let credResizeRaf = null;
-      window.addEventListener(
-        'resize',
-        () => {
-          if (credResizeRaf !== null) return;
-          credResizeRaf = requestAnimationFrame(() => {
-            credResizeRaf = null;
-            syncCreditsCanvasSize();
-            renderCreditsStarfield();
-          });
-        },
-        { passive: true }
-      );
-    
-      syncCreditsCanvasSize();
-      renderCreditsStarfield();
-    }
-    
-    const copyBtn = document.getElementById('copy-site-link');
-    const copyStatus = document.getElementById('copy-site-status');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', async () => {
-        const shareUrl = window.location.href;
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(shareUrl);
-          } else {
-            const temp = document.createElement('input');
-            temp.value = shareUrl;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand('copy');
-            temp.remove();
-          }
-          if (copyStatus) copyStatus.textContent = 'Link copied';
-        } catch (_) {
-          if (copyStatus) copyStatus.textContent = shareUrl;
-        }
-      });
-    }
   } catch (err) {
-    status.textContent =
-      err && err.message ? err.message : 'Unable to render starfield.';
+    if (status) {
+      status.textContent = `Error: ${err && err.message ? err.message : String(err)}`;
+    }
   }
 })();
