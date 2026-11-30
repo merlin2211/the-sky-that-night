@@ -4973,11 +4973,165 @@ async function loadRawCatalogue() {
       }
     }
 
-   const existingFooter = document.querySelector('.site-footer');
+const existingFooter = document.querySelector('.site-footer');
     if (existingFooter) existingFooter.remove();
 
     const footer = document.createElement('footer');
     footer.className = 'site-footer';
+
+    const FOOTER_W = 1536;
+    const FOOTER_H = 960;
+
+    const footerCanvas = document.createElement('canvas');
+    footerCanvas.className = 'site-footer__bg-canvas';
+    footerCanvas.width = FOOTER_W * dpr;
+    footerCanvas.height = FOOTER_H * dpr;
+
+    const footerCtx = footerCanvas.getContext('2d');
+    footerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const footerZoom = (FOOTER_W / (discRadius * 1.18)) * 1.12;
+    const footerMaxExploreX = Math.max(24, discRadius * footerZoom * 0.24);
+    const footerMaxExploreY = Math.max(24, discRadius * footerZoom * 0.24);
+
+    let footerTargetPanX = 0;
+    let footerTargetPanY = 0;
+    let footerCurrentPanX = 0;
+    let footerCurrentPanY = 0;
+    let footerAnimating = false;
+
+    function renderFooterStarfield() {
+      footerCtx.clearRect(0, 0, FOOTER_W, FOOTER_H);
+
+      const bgGrad = footerCtx.createLinearGradient(0, 0, 0, FOOTER_H);
+      bgGrad.addColorStop(0, '#061124');
+      bgGrad.addColorStop(0.5, '#0B203E');
+      bgGrad.addColorStop(1, '#102E57');
+      footerCtx.fillStyle = bgGrad;
+      footerCtx.fillRect(0, 0, FOOTER_W, FOOTER_H);
+
+      footerCtx.save();
+      footerCtx.translate(
+        FOOTER_W * 0.5 + footerCurrentPanX,
+        FOOTER_H * 0.5 + footerCurrentPanY
+      );
+      footerCtx.scale(footerZoom, footerZoom);
+      footerCtx.translate(-cx, -cy);
+
+      footerCtx.drawImage(skyCache, 0, 0, W, H);
+
+      footerCtx.save();
+      footerCtx.globalCompositeOperation = 'lighter';
+      for (const star of stars) {
+        if (!star.haloAlpha || !star.haloRadius) continue;
+        const [r, g, b] = star.rgb;
+        const glow = footerCtx.createRadialGradient(
+          star.x,
+          star.y,
+          0,
+          star.x,
+          star.y,
+          star.haloRadius
+        );
+        glow.addColorStop(
+          0,
+          `rgba(${r},${g},${b},${star.haloAlpha.toFixed(3)})`
+        );
+        glow.addColorStop(
+          0.35,
+          `rgba(${r},${g},${b},${(star.haloAlpha * 0.35).toFixed(3)})`
+        );
+        glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        footerCtx.fillStyle = glow;
+        footerCtx.beginPath();
+        footerCtx.arc(star.x, star.y, star.haloRadius, 0, Math.PI * 2);
+        footerCtx.fill();
+      }
+      footerCtx.restore();
+
+      for (const star of stars) {
+        const alpha = star.coreAlpha;
+        if (alpha <= 0.005 || star.radius <= 0.1) continue;
+        const [r, g, b] = star.rgb;
+        footerCtx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+        footerCtx.beginPath();
+        footerCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        footerCtx.fill();
+
+        if (star.hasApparent && star.mag <= 3.5) {
+          footerCtx.fillStyle = `rgba(255,255,255,${(0.94 * alpha).toFixed(
+            3
+          )})`;
+          footerCtx.beginPath();
+          footerCtx.arc(star.x, star.y, star.radius * 0.52, 0, Math.PI * 2);
+          footerCtx.fill();
+        }
+      }
+
+      footerCtx.restore();
+
+      const lowerShade = footerCtx.createLinearGradient(
+        0,
+        FOOTER_H * 0.42,
+        0,
+        FOOTER_H
+      );
+      lowerShade.addColorStop(0, 'rgba(5, 14, 28, 0)');
+      lowerShade.addColorStop(0.55, 'rgba(5, 14, 28, 0.38)');
+      lowerShade.addColorStop(1, 'rgba(5, 14, 28, 0.68)');
+      footerCtx.fillStyle = lowerShade;
+      footerCtx.fillRect(0, 0, FOOTER_W, FOOTER_H);
+    }
+
+    function stepFooterPan() {
+      const dx = footerTargetPanX - footerCurrentPanX;
+      const dy = footerTargetPanY - footerCurrentPanY;
+      if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+        footerCurrentPanX = footerTargetPanX;
+        footerCurrentPanY = footerTargetPanY;
+        renderFooterStarfield();
+        footerAnimating = false;
+        return;
+      }
+      footerCurrentPanX += dx * 0.08;
+      footerCurrentPanY += dy * 0.08;
+      renderFooterStarfield();
+      requestAnimationFrame(stepFooterPan);
+    }
+
+    function startFooterPan() {
+      if (!footerAnimating) {
+        footerAnimating = true;
+        requestAnimationFrame(stepFooterPan);
+      }
+    }
+
+    footer.addEventListener('pointermove', (event) => {
+      const rect = footer.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = clamp(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -1,
+        1
+      );
+      const ny = clamp(
+        ((event.clientY - rect.top) / rect.height) * 2 - 1,
+        -1,
+        1
+      );
+      footerTargetPanX = -nx * footerMaxExploreX;
+      footerTargetPanY = -ny * footerMaxExploreY;
+      startFooterPan();
+    });
+
+    footer.addEventListener('pointerleave', () => {
+      footerTargetPanX = 0;
+      footerTargetPanY = 0;
+      startFooterPan();
+    });
+
+    renderFooterStarfield();
+    footer.appendChild(footerCanvas);
 
     const inner = document.createElement('div');
     inner.className = 'site-footer__inner';
@@ -5034,8 +5188,8 @@ async function loadRawCatalogue() {
       makeFooterSection('Creator', [
         makeFooterParagraph([
           'Conceived, researched, designed, and built by ',
-          { tag: 'strong', text: 'Anish Baxi' },
-          ', Design undergraduate (B.Des) at BITS Design School, Mumbai. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+          { tag: 'strong', text: 'Anish Girish Baxi' },
+          ', Product Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
         ]),
         makeFooterParagraph([
           'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
@@ -5103,6 +5257,13 @@ async function loadRawCatalogue() {
     actions.append(copyBtn, copyStatus);
 
     const citation = document.createElement('p');
+    citation.className = 'site-footer__citation';
+    citation.append(
+      document.createTextNode('Suggested citation: Baxi, A. G. (2026). '),
+      Object.assign(document.createElement('em'), {
+        textContent:
+          'The Sky That Night: Unpacking a 30-Second Night-Sky Photograph',
+      }),
       document.createTextNode('.')
     );
 
