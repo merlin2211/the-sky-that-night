@@ -4986,6 +4986,145 @@ async function loadRawCatalogue() {
         }</div>`;
       }
     }
+    // --------------------------------------------------
+    // END CREDITS: DARKENED ZOOMED STARFIELD + PAN + COPY
+    // --------------------------------------------------
+    const creditsFooter = document.querySelector('footer.site-credits');
+    const creditsCanvas = document.getElementById('credits-starfield-canvas');
+    
+    if (creditsFooter && creditsCanvas) {
+      const creditsCtx = creditsCanvas.getContext('2d');
+      let credW = Math.max(320, creditsFooter.clientWidth || window.innerWidth || 1200);
+      let credH = Math.max(480, creditsFooter.clientHeight || 760);
+    
+      let credTargetPanX = 0;
+      let credTargetPanY = 0;
+      let credCurrentPanX = 0;
+      let credCurrentPanY = 0;
+      let credAnimating = false;
+    
+      function syncCreditsCanvasSize() {
+        credW = Math.max(320, creditsFooter.clientWidth || window.innerWidth || 1200);
+        credH = Math.max(480, creditsFooter.clientHeight || 760);
+        creditsCanvas.width = Math.round(credW * dpr);
+        creditsCanvas.height = Math.round(credH * dpr);
+      }
+    
+      function renderCreditsStarfield() {
+        if (!creditsCtx) return;
+        const baseSpan = Math.max(credW, credH);
+        const creditsZoom = (baseSpan / (discRadius * 1.18)) * 1.16;
+        const maxPanX = Math.max(28, discRadius * creditsZoom * 0.22);
+        const maxPanY = Math.max(28, discRadius * creditsZoom * 0.22);
+    
+        credTargetPanX = clamp(credTargetPanX, -maxPanX, maxPanX);
+        credTargetPanY = clamp(credTargetPanY, -maxPanY, maxPanY);
+        credCurrentPanX = clamp(credCurrentPanX, -maxPanX, maxPanX);
+        credCurrentPanY = clamp(credCurrentPanY, -maxPanY, maxPanY);
+    
+        drawZoomedStarfield(
+          creditsCtx,
+          credW,
+          credH,
+          credCurrentPanX,
+          credCurrentPanY,
+          creditsZoom,
+          0.42
+        );
+      }
+    
+      function stepCreditsPan() {
+        const dx = credTargetPanX - credCurrentPanX;
+        const dy = credTargetPanY - credCurrentPanY;
+        if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+          credCurrentPanX = credTargetPanX;
+          credCurrentPanY = credTargetPanY;
+          renderCreditsStarfield();
+          credAnimating = false;
+          return;
+        }
+        credCurrentPanX += dx * 0.08;
+        credCurrentPanY += dy * 0.08;
+        renderCreditsStarfield();
+        requestAnimationFrame(stepCreditsPan);
+      }
+    
+      function startCreditsPan() {
+        if (!credAnimating) {
+          credAnimating = true;
+          requestAnimationFrame(stepCreditsPan);
+        }
+      }
+    
+      creditsFooter.addEventListener('pointermove', (event) => {
+        const rect = creditsFooter.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const baseSpan = Math.max(rect.width, rect.height);
+        const creditsZoom = (baseSpan / (discRadius * 1.18)) * 1.16;
+        const maxPanX = Math.max(28, discRadius * creditsZoom * 0.22);
+        const maxPanY = Math.max(28, discRadius * creditsZoom * 0.22);
+    
+        const nx = clamp(
+          ((event.clientX - rect.left) / rect.width) * 2 - 1,
+          -1,
+          1
+        );
+        const ny = clamp(
+          ((event.clientY - rect.top) / rect.height) * 2 - 1,
+          -1,
+          1
+        );
+        credTargetPanX = -nx * maxPanX;
+        credTargetPanY = -ny * maxPanY;
+        startCreditsPan();
+      });
+    
+      creditsFooter.addEventListener('pointerleave', () => {
+        credTargetPanX = 0;
+        credTargetPanY = 0;
+        startCreditsPan();
+      });
+    
+      let credResizeRaf = null;
+      window.addEventListener(
+        'resize',
+        () => {
+          if (credResizeRaf !== null) return;
+          credResizeRaf = requestAnimationFrame(() => {
+            credResizeRaf = null;
+            syncCreditsCanvasSize();
+            renderCreditsStarfield();
+          });
+        },
+        { passive: true }
+      );
+    
+      syncCreditsCanvasSize();
+      renderCreditsStarfield();
+    }
+    
+    const copyBtn = document.getElementById('copy-site-link');
+    const copyStatus = document.getElementById('copy-site-status');
+    if (copyBtn) {
+      copyBtn.addEventListener('click', async () => {
+        const shareUrl = window.location.href;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(shareUrl);
+          } else {
+            const temp = document.createElement('input');
+            temp.value = shareUrl;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            temp.remove();
+          }
+          if (copyStatus) copyStatus.textContent = 'Link copied';
+        } catch (_) {
+          if (copyStatus) copyStatus.textContent = shareUrl;
+        }
+      });
+    }
   } catch (err) {
     status.textContent =
       err && err.message ? err.message : 'Unable to render starfield.';
