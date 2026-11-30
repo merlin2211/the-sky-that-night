@@ -5038,7 +5038,7 @@ const existingFooter = document.querySelector('.site-footer');
           ', Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
         ]),
         makeFooterParagraph([
-          'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
+          'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12th November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
         ]),
       ])
     );
