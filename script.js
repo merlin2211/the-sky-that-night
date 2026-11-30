@@ -5035,7 +5035,7 @@ async function loadRawCatalogue() {
         makeFooterParagraph([
           'Conceived, researched, designed, and built by ',
           { tag: 'strong', text: 'Anish Baxi' },
-          ', Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+          ', Design undergraduate (B.Des) at BITS Design School, Mumbai. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
         ]),
         makeFooterParagraph([
           'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
