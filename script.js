@@ -5033,7 +5033,7 @@ const existingFooter = document.querySelector('.site-footer');
     leftCol.appendChild(
       makeFooterSection('Creator', [
         makeFooterParagraph([
-          'Conceived, researched, designed, and built by ',
+          'Researched, designed, and built by ',
           { tag: 'strong', text: 'Anish Baxi' },
           ', Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
         ]),
