@@ -5130,3 +5130,142 @@ async function loadRawCatalogue() {
       err && err.message ? err.message : 'Unable to render starfield.';
   }
 })();
+
+(() => {
+  try {
+    const creditsSection = document.querySelector('footer.site-credits');
+    const creditsCanvas = document.getElementById('credits-starfield-canvas');
+    const copyLinkBtn = document.getElementById('copy-site-link');
+    const copyLinkStatus = document.getElementById('copy-site-status');
+
+    if (copyLinkBtn && copyLinkStatus) {
+      copyLinkBtn.addEventListener('click', async () => {
+        const shareUrl = window.location.href;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          copyLinkStatus.textContent = 'Link copied to clipboard';
+        } catch (_) {
+          copyLinkStatus.textContent = shareUrl;
+        }
+        setTimeout(() => {
+          copyLinkStatus.textContent = '';
+        }, 3000);
+      });
+    }
+
+    if (!creditsSection || !creditsCanvas) return;
+
+    const cCtx = creditsCanvas.getContext('2d');
+    if (!cCtx) return;
+
+    const cDpr = Math.min(window.devicePixelRatio || 1, 2);
+    let cWidth = Math.max(320, creditsSection.clientWidth || window.innerWidth || 1280);
+    let cHeight = Math.max(540, creditsSection.clientHeight || 780);
+
+    let cTargetX = 0;
+    let cTargetY = 0;
+    let cCurrentX = 0;
+    let cCurrentY = 0;
+    let cAnimating = false;
+
+    const fallbackStars = Array.from({ length: 420 }, (_, i) => {
+      const a = i * 2.399963229728653;
+      const r = Math.sqrt((i + 0.5) / 420) * 420;
+      return {
+        x: Math.cos(a) * r,
+        y: Math.sin(a) * r,
+        radius: (i % 19 === 0 ? 2.4 : i % 5 === 0 ? 1.5 : 0.95),
+        alpha: i % 19 === 0 ? 0.95 : 0.65,
+        rgb: i % 3 === 0 ? [207, 229, 255] : i % 3 === 1 ? [245, 231, 196] : [235, 194, 153],
+      };
+    });
+
+    function getPanLimits() {
+      const maxX = Math.max(40, cWidth * 0.14);
+      const maxY = Math.max(40, cHeight * 0.14);
+      return { maxX, maxY };
+    }
+
+    function resizeCredits() {
+      cWidth = Math.max(320, creditsSection.clientWidth || window.innerWidth || 1280);
+      cHeight = Math.max(540, creditsSection.clientHeight || 780);
+      creditsCanvas.width = Math.round(cWidth * cDpr);
+      creditsCanvas.height = Math.round(cHeight * cDpr);
+      drawCredits();
+    }
+
+    function drawCredits() {
+      cCtx.setTransform(cDpr, 0, 0, cDpr, 0, 0);
+      cCtx.clearRect(0, 0, cWidth, cHeight);
+
+      const bgGrad = cCtx.createLinearGradient(0, 0, 0, cHeight);
+      bgGrad.addColorStop(0, '#061124');
+      bgGrad.addColorStop(0.5, '#0B203E');
+      bgGrad.addColorStop(1, '#102E57');
+      cCtx.fillStyle = bgGrad;
+      cCtx.fillRect(0, 0, cWidth, cHeight);
+
+      const zoom = Math.max(cWidth, cHeight) / 760;
+      cCtx.save();
+      cCtx.translate(cWidth * 0.5 + cCurrentX, cHeight * 0.5 + cCurrentY);
+      cCtx.scale(zoom, zoom);
+
+      for (const s of fallbackStars) {
+        const [r, g, b] = s.rgb;
+        cCtx.fillStyle = `rgba(${r},${g},${b},${s.alpha})`;
+        cCtx.beginPath();
+        cCtx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        cCtx.fill();
+      }
+      cCtx.restore();
+    }
+
+    function stepCredits() {
+      const dx = cTargetX - cCurrentX;
+      const dy = cTargetY - cCurrentY;
+      if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+        cCurrentX = cTargetX;
+        cCurrentY = cTargetY;
+        drawCredits();
+        cAnimating = false;
+        return;
+      }
+      cCurrentX += dx * 0.08;
+      cCurrentY += dy * 0.08;
+      drawCredits();
+      requestAnimationFrame(stepCredits);
+    }
+
+    function startCredits() {
+      if (!cAnimating) {
+        cAnimating = true;
+        requestAnimationFrame(stepCredits);
+      }
+    }
+
+    creditsSection.addEventListener('pointermove', (event) => {
+      const rect = creditsSection.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const { maxX, maxY } = getPanLimits();
+      const nx = Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1));
+      const ny = Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1));
+      cTargetX = -nx * maxX;
+      cTargetY = -ny * maxY;
+      startCredits();
+    });
+
+    creditsSection.addEventListener('pointerleave', () => {
+      cTargetX = 0;
+      cTargetY = 0;
+      startCredits();
+    });
+
+    window.addEventListener('resize', resizeCredits, { passive: true });
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(resizeCredits).observe(creditsSection);
+    }
+    resizeCredits();
+  } catch (err) {
+    console.error('Credits starfield error:', err);
+  }
+})();
