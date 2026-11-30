@@ -5106,7 +5106,7 @@ const existingFooter = document.querySelector('.site-footer');
     citation.className = 'site-footer__citation';
     citation.append(
       
-      document.createTextNode('.')
+      document.createTextNode('FIN')
     );
 
     rightCol.appendChild(
