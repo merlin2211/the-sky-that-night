@@ -548,7 +548,92 @@
       </section>
 
       <div class="ch4-gap-96"></div>
-      <div class="ch5-fin-rule"><span>FIN</span></div>
+      <div class="ch4-divider"></div>
+      <div class="ch4-gap-96"></div>
+
+      <footer class="site-credits" aria-label="Project credits, methodology, and disclaimers">
+        <canvas id="credits-starfield-canvas" class="credits-bg-canvas" aria-hidden="true"></canvas>
+        <div class="credits-bg-scrim" aria-hidden="true"></div>
+
+        <div class="credits-inner">
+          <header class="credits-header">
+            <span class="credits-kicker">COLOPHON &amp; CREDITS</span>
+            <h2 class="credits-title">About This Project</h2>
+          </header>
+
+          <div class="credits-grid">
+            <section class="credits-block">
+              <h3>Creator</h3>
+              <p>
+                Conceived, researched, designed, and built by
+                <strong>Anish Girish Baxi</strong>, Product Design undergraduate
+                (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5
+                Canvas, and vanilla JavaScript.
+              </p>
+              <p>
+                All starfield reconstructions, interactive diagrams, and text
+                were crafted around a single 30-second exposure taken on
+                12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.
+              </p>
+            </section>
+
+            <section class="credits-block">
+              <h3>Methodology &amp; Data</h3>
+              <p>
+                Plate-solved coordinates from the original DSLR photograph were
+                cross-matched against the European Space Agency’s
+                <strong>Gaia DR3</strong> catalogue, retaining sources down to
+                apparent magnitude <em>G</em> &le; 8.6.
+              </p>
+              <p>
+                Distances use <strong>Bailer-Jones geometric estimates</strong>
+                (Gaia EDR3) rather than naive parallax inversion, preserving
+                asymmetric uncertainty bounds. Stellar radii are approximated via
+                the Stefan–Boltzmann relation from Gaia GSP-Phot temperatures and
+                FLAME luminosities; colour mappings follow Gaia
+                <em>BP &minus; RP</em> photometry.
+              </p>
+            </section>
+
+            <section class="credits-block">
+              <h3>Disclaimers &amp; Warnings</h3>
+              <p>
+                <strong>Scientific caveats:</strong> Visual sizes, camera lens
+                flares, and non-linear distance scales are tuned for legibility
+                and exploratory storytelling, not astrometric measurement.
+                Absolute magnitudes and colours are uncorrected for interstellar
+                dust extinction, and many stars are unresolved binary or multiple
+                systems.
+              </p>
+              <p>
+                <strong>Photosensitivity notice:</strong> Interactive 3D
+                navigation and scroll-driven starfield transitions involve dense
+                moving point fields on high-contrast dark backgrounds.
+              </p>
+            </section>
+
+            <section class="credits-block">
+              <h3>Share &amp; Cite</h3>
+              <p>
+                If this essay sparked a question about what sits behind a patch of
+                night sky, feel free to share the link with fellow stargazers,
+                students, and curious readers.
+              </p>
+              <div class="credits-share-row">
+                <button type="button" id="copy-site-link" class="credits-share-btn">
+                  Copy project link
+                </button>
+                <span id="copy-site-status" class="credits-share-status" role="status" aria-live="polite"></span>
+              </div>
+              <p class="credits-citation">
+                Suggested citation: Baxi, A. G. (2026). <em>The Sky That Night: Unpacking a 30-Second Night-Sky Photograph</em>.
+              </p>
+            </section>
+          </div>
+
+          <div class="ch5-fin-rule ch5-fin-rule--credits"><span>FIN</span></div>
+        </div>
+      </footer>
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
