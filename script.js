@@ -4972,6 +4972,133 @@ async function loadRawCatalogue() {
         }`;
       }
     }
+
+    const existingFooter = document.querySelector('.site-footer');
+    if (existingFooter) existingFooter.remove();
+
+    const footer = document.createElement('footer');
+    footer.className = 'site-footer';
+
+    const inner = document.createElement('div');
+    inner.className = 'site-footer__inner';
+
+    const eyebrow = document.createElement('p');
+    eyebrow.className = 'site-footer__eyebrow';
+    eyebrow.textContent = 'COLOPHON & CREDITS';
+
+    const title = document.createElement('h2');
+    title.className = 'site-footer__title';
+    title.textContent = 'About This Project';
+
+    function addFooterSection(headingText, blocks) {
+      const section = document.createElement('section');
+      section.className = 'site-footer__section';
+      const h3 = document.createElement('h3');
+      h3.className = 'site-footer__heading';
+      h3.textContent = headingText;
+      section.appendChild(h3);
+      for (const block of blocks) section.appendChild(block);
+      inner.appendChild(section);
+    }
+
+    function makeFooterParagraph(parts) {
+      const p = document.createElement('p');
+      p.className = 'site-footer__text';
+      for (const part of parts) {
+        if (typeof part === 'string') {
+          p.appendChild(document.createTextNode(part));
+        } else {
+          const node = document.createElement(part.tag);
+          node.textContent = part.text;
+          p.appendChild(node);
+        }
+      }
+      return p;
+    }
+
+    inner.append(eyebrow, title);
+
+    addFooterSection('Creator', [
+      makeFooterParagraph([
+        'Conceived, researched, designed, and built by ',
+        { tag: 'strong', text: 'Anish Girish Baxi' },
+        ', Product Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+      ]),
+      makeFooterParagraph([
+        'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
+      ]),
+    ]);
+
+    addFooterSection('Methodology & Data', [
+      makeFooterParagraph([
+        'Plate-solved coordinates from the original DSLR photograph were cross-matched against the European Space Agency’s ',
+        { tag: 'strong', text: 'Gaia DR3' },
+        ' catalogue, retaining sources down to apparent magnitude ',
+        { tag: 'em', text: 'G' },
+        ' ≤ 8.6.',
+      ]),
+      makeFooterParagraph([
+        'Distances use ',
+        { tag: 'strong', text: 'Bailer-Jones geometric estimates' },
+        ' (Gaia EDR3) rather than naive parallax inversion, preserving asymmetric uncertainty bounds. Stellar radii are approximated via the Stefan–Boltzmann relation from Gaia GSP-Phot temperatures and FLAME luminosities; colour mappings follow Gaia ',
+        { tag: 'em', text: 'BP − RP' },
+        ' photometry.',
+      ]),
+    ]);
+
+    addFooterSection('Disclaimers & Warnings', [
+      makeFooterParagraph([
+        { tag: 'strong', text: 'Scientific caveats: ' },
+        'Visual sizes, camera lens flares, and non-linear distance scales are tuned for legibility and exploratory storytelling, not astrometric measurement. Absolute magnitudes and colours are uncorrected for interstellar dust extinction, and many stars are unresolved binary or multiple systems.',
+      ]),
+      makeFooterParagraph([
+        { tag: 'strong', text: 'Photosensitivity notice: ' },
+        'Interactive 3D navigation and scroll-driven starfield transitions involve dense moving point fields on high-contrast dark backgrounds.',
+      ]),
+    ]);
+
+    const shareIntro = makeFooterParagraph([
+      'If this essay sparked a question about what sits behind a patch of night sky, feel free to share the link with fellow stargazers, students, and curious readers.',
+    ]);
+
+    const actions = document.createElement('div');
+    actions.className = 'site-footer__actions';
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'site-footer__copy-btn';
+    copyBtn.textContent = 'Copy project link';
+
+    const copyStatus = document.createElement('span');
+    copyStatus.className = 'site-footer__copy-status';
+    copyStatus.setAttribute('aria-live', 'polite');
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        copyStatus.textContent = 'Link copied';
+      } catch {
+        copyStatus.textContent = 'Unable to copy link';
+      }
+    });
+
+    actions.append(copyBtn, copyStatus);
+
+    const citation = document.createElement('p');
+    citation.className = 'site-footer__citation';
+    citation.append(
+      document.createTextNode('Suggested citation: Baxi, A. G. (2026). '),
+      Object.assign(document.createElement('em'), {
+        textContent:
+          'The Sky That Night: Unpacking a 30-Second Night-Sky Photograph',
+      }),
+      document.createTextNode('.')
+    );
+
+    addFooterSection('Share & Cite', [shareIntro, actions, citation]);
+
+    footer.appendChild(inner);
+    (document.querySelector('.page') || document.body).appendChild(footer);
   } catch (err) {
     console.error('Catalogue error:', err);
     if (status && status.isConnected) {
