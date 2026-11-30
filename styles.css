@@ -968,19 +968,10 @@ svg text { font-family: var(--sans); }
   gap: 28px;
 }
 
-.site-footer__eyebrow {
-  margin: 0 0 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
 .site-footer__title {
   margin: 0 0 18px;
   font-family: 'Arvo', Georgia, serif;
-  font-size: 32px;
+  font-size: 36px;
   font-weight: 700;
   line-height: 1.2;
   color: #ffffff;
