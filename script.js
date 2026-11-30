@@ -1197,7 +1197,7 @@ async function loadRawCatalogue() {
         paragraphs: [
           `This disc maps ${stars.length.toLocaleString(
             'en-IN'
-          )} stars from this patch of sky by their position overhead. At first, a star's size reflects how bright it looks from Earth—brighter stars look larger and glow more, while fainter ones stay small.`,
+          )} stars from this patch of sky by their position overhead. At first, a star's size reflects how bright it looks from Earth, brighter stars look larger and glow more, while fainter ones stay small.`,
         ],
       },
       {
