@@ -4986,6 +4986,168 @@ async function loadRawCatalogue() {
         }</div>`;
       }
     }
+
+    // --------------------------------------------------
+    // CREDITS SECTION: ZOOMED HERO STARFIELD + POINTER PAN
+    // --------------------------------------------------
+    const creditsSection = document.querySelector('.site-credits');
+    const creditsCanvas = document.getElementById('credits-starfield-canvas');
+
+    if (creditsSection && creditsCanvas) {
+      const cCtx = creditsCanvas.getContext('2d');
+      let cWidth = Math.max(320, creditsSection.clientWidth || window.innerWidth || 1280);
+      let cHeight = Math.max(540, creditsSection.clientHeight || 780);
+
+      let cTargetX = 0;
+      let cTargetY = 0;
+      let cCurrentX = 0;
+      let cCurrentY = 0;
+      let cAnimating = false;
+
+      function getCreditsPanLimits() {
+        const zoom = (Math.max(cWidth, cHeight) / (discRadius * 1.18)) * 1.12;
+        return {
+          zoom,
+          maxX: Math.max(32, discRadius * zoom * 0.24),
+          maxY: Math.max(32, discRadius * zoom * 0.24),
+        };
+      }
+
+      function resizeCreditsCanvas() {
+        cWidth = Math.max(320, creditsSection.clientWidth || window.innerWidth || 1280);
+        cHeight = Math.max(540, creditsSection.clientHeight || 780);
+        creditsCanvas.width = Math.round(cWidth * dpr);
+        creditsCanvas.height = Math.round(cHeight * dpr);
+        renderCreditsStarfield();
+      }
+
+      function renderCreditsStarfield() {
+        if (!cCtx) return;
+        const { zoom } = getCreditsPanLimits();
+        cCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cCtx.clearRect(0, 0, cWidth, cHeight);
+
+        const bgGrad = cCtx.createLinearGradient(0, 0, 0, cHeight);
+        bgGrad.addColorStop(0, '#061124');
+        bgGrad.addColorStop(0.5, '#0B203E');
+        bgGrad.addColorStop(1, '#102E57');
+        cCtx.fillStyle = bgGrad;
+        cCtx.fillRect(0, 0, cWidth, cHeight);
+
+        cCtx.save();
+        cCtx.translate(cWidth * 0.5 + cCurrentX, cHeight * 0.5 + cCurrentY);
+        cCtx.scale(zoom, zoom);
+        cCtx.translate(-cx, -cy);
+
+        cCtx.drawImage(skyCache, 0, 0, W, H);
+
+        cCtx.save();
+        cCtx.globalCompositeOperation = 'lighter';
+        for (const star of stars) {
+          if (!star.haloAlpha || !star.haloRadius) continue;
+          const [r, g, b] = star.rgb;
+          const glow = cCtx.createRadialGradient(
+            star.x,
+            star.y,
+            0,
+            star.x,
+            star.y,
+            star.haloRadius
+          );
+          glow.addColorStop(0, `rgba(${r},${g},${b},${star.haloAlpha.toFixed(3)})`);
+          glow.addColorStop(0.35, `rgba(${r},${g},${b},${(star.haloAlpha * 0.35).toFixed(3)})`);
+          glow.addColorStop(1, `rgba(${r},${g},${b},0)`);
+          cCtx.fillStyle = glow;
+          cCtx.beginPath();
+          cCtx.arc(star.x, star.y, star.haloRadius, 0, Math.PI * 2);
+          cCtx.fill();
+        }
+        cCtx.restore();
+
+        for (const star of stars) {
+          const alpha = star.coreAlpha;
+          if (alpha <= 0.005 || star.radius <= 0.1) continue;
+          const [r, g, b] = star.rgb;
+          cCtx.fillStyle = `rgba(${r},${g},${b},${alpha.toFixed(3)})`;
+          cCtx.beginPath();
+          cCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+          cCtx.fill();
+
+          if (star.hasApparent && star.mag <= 3.5) {
+            cCtx.fillStyle = `rgba(255,255,255,${(0.94 * alpha).toFixed(3)})`;
+            cCtx.beginPath();
+            cCtx.arc(star.x, star.y, star.radius * 0.52, 0, Math.PI * 2);
+            cCtx.fill();
+          }
+        }
+
+        cCtx.restore();
+      }
+
+      function stepCreditsPan() {
+        const dx = cTargetX - cCurrentX;
+        const dy = cTargetY - cCurrentY;
+        if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+          cCurrentX = cTargetX;
+          cCurrentY = cTargetY;
+          renderCreditsStarfield();
+          cAnimating = false;
+          return;
+        }
+        cCurrentX += dx * 0.08;
+        cCurrentY += dy * 0.08;
+        renderCreditsStarfield();
+        requestAnimationFrame(stepCreditsPan);
+      }
+
+      function startCreditsPan() {
+        if (!cAnimating) {
+          cAnimating = true;
+          requestAnimationFrame(stepCreditsPan);
+        }
+      }
+
+      creditsSection.addEventListener('pointermove', (event) => {
+        const rect = creditsSection.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        const { maxX, maxY } = getCreditsPanLimits();
+        const nx = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+        const ny = clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+        cTargetX = -nx * maxX;
+        cTargetY = -ny * maxY;
+        startCreditsPan();
+      });
+
+      creditsSection.addEventListener('pointerleave', () => {
+        cTargetX = 0;
+        cTargetY = 0;
+        startCreditsPan();
+      });
+
+      window.addEventListener('resize', resizeCreditsCanvas, { passive: true });
+      if (typeof ResizeObserver !== 'undefined') {
+        new ResizeObserver(resizeCreditsCanvas).observe(creditsSection);
+      }
+      resizeCreditsCanvas();
+    }
+
+    const copyLinkBtn = document.getElementById('copy-site-link');
+    const copyLinkStatus = document.getElementById('copy-site-status');
+
+    if (copyLinkBtn && copyLinkStatus) {
+      copyLinkBtn.addEventListener('click', async () => {
+        const shareUrl = window.location.href;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          copyLinkStatus.textContent = 'Link copied to clipboard';
+        } catch (_) {
+          copyLinkStatus.textContent = shareUrl;
+        }
+        setTimeout(() => {
+          copyLinkStatus.textContent = '';
+        }, 3000);
+      });
+    }
   } catch (err) {
     status.textContent =
       err && err.message ? err.message : 'Unable to render starfield.';
