@@ -739,63 +739,70 @@ svg text { font-family: var(--sans); }
   }
 .site-footer {
   width: 100%;
-  min-height: 960px;
   height: 960px;
+  min-height: 960px;
   background-color: #000000;
-  color: #FFFFFF;
+  color: #ffffff;
   display: flex;
   align-items: center;
-  padding: 72px 48px;
+  justify-content: center;
+  padding: 64px 48px;
   font-family: 'Lato', Arial, sans-serif;
   box-sizing: border-box;
 }
 
 .site-footer__inner {
   width: 100%;
-  max-width: 860px;
+  max-width: 1120px;
   margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px 72px;
+  align-items: start;
+}
+
+.site-footer__col {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 
 .site-footer__eyebrow {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__title {
-  margin: 0 0 40px;
+  margin: 0 0 18px;
   font-family: 'Arvo', Georgia, serif;
-  font-size: clamp(28px, 3vw, 38px);
+  font-size: 32px;
   font-weight: 700;
   line-height: 1.2;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__section {
-  margin-bottom: 32px;
-}
-
-.site-footer__section:last-child {
-  margin-bottom: 0;
+  margin: 0;
 }
 
 .site-footer__heading {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-family: 'Arvo', Georgia, serif;
   font-size: 18px;
   font-weight: 700;
   line-height: 1.35;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__text {
   margin: 0 0 12px;
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.65;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__text:last-child {
@@ -803,17 +810,17 @@ svg text { font-family: var(--sans); }
 }
 
 .site-footer__actions {
-  margin: 16px 0 14px;
+  margin: 14px 0 14px;
   display: flex;
   align-items: center;
   gap: 14px;
 }
 
 .site-footer__copy-btn {
-  padding: 9px 16px;
+  padding: 8px 16px;
   background-color: #000000;
-  color: #FFFFFF;
-  border: 1px solid #FFFFFF;
+  color: #ffffff;
+  border: 1px solid #ffffff;
   border-radius: 2px;
   font-family: 'Lato', Arial, sans-serif;
   font-size: 14px;
@@ -821,31 +828,37 @@ svg text { font-family: var(--sans); }
 }
 
 .site-footer__copy-btn:hover {
-  background-color: #FFFFFF;
+  background-color: #ffffff;
   color: #000000;
 }
 
 .site-footer__copy-status {
   font-size: 13.5px;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__citation {
   margin: 0;
   font-size: 15px;
   line-height: 1.6;
-  color: #FFFFFF;
+  color: #ffffff;
 }
 
 .site-footer__citation em {
   font-style: italic;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 820px) {
   .site-footer {
     height: auto;
     min-height: 960px;
-    padding: 56px 24px;
+    padding: 64px 28px;
   }
+
+  .site-footer__inner {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
 }
 }
