@@ -5034,8 +5034,8 @@ async function loadRawCatalogue() {
       makeFooterSection('Creator', [
         makeFooterParagraph([
           'Conceived, researched, designed, and built by ',
-          { tag: 'strong', text: 'Anish Girish Baxi' },
-          ', Product Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+          { tag: 'strong', text: 'Anish Baxi' },
+          ', Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
         ]),
         makeFooterParagraph([
           'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
@@ -5103,13 +5103,6 @@ async function loadRawCatalogue() {
     actions.append(copyBtn, copyStatus);
 
     const citation = document.createElement('p');
-    citation.className = 'site-footer__citation';
-    citation.append(
-      document.createTextNode('Suggested citation: Baxi, A. G. (2026). '),
-      Object.assign(document.createElement('em'), {
-        textContent:
-          'The Sky That Night: Unpacking a 30-Second Night-Sky Photograph',
-      }),
       document.createTextNode('.')
     );
 
