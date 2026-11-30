@@ -4973,7 +4973,7 @@ async function loadRawCatalogue() {
       }
     }
 
-    const existingFooter = document.querySelector('.site-footer');
+   const existingFooter = document.querySelector('.site-footer');
     if (existingFooter) existingFooter.remove();
 
     const footer = document.createElement('footer');
@@ -4981,6 +4981,15 @@ async function loadRawCatalogue() {
 
     const inner = document.createElement('div');
     inner.className = 'site-footer__inner';
+
+    const leftCol = document.createElement('div');
+    leftCol.className = 'site-footer__col';
+
+    const rightCol = document.createElement('div');
+    rightCol.className = 'site-footer__col';
+
+    const introBlock = document.createElement('div');
+    introBlock.className = 'site-footer__section';
 
     const eyebrow = document.createElement('p');
     eyebrow.className = 'site-footer__eyebrow';
@@ -4990,15 +4999,20 @@ async function loadRawCatalogue() {
     title.className = 'site-footer__title';
     title.textContent = 'About This Project';
 
-    function addFooterSection(headingText, blocks) {
+    introBlock.append(eyebrow, title);
+    leftCol.appendChild(introBlock);
+
+    function makeFooterSection(headingText, blocks) {
       const section = document.createElement('section');
       section.className = 'site-footer__section';
+
       const h3 = document.createElement('h3');
       h3.className = 'site-footer__heading';
       h3.textContent = headingText;
       section.appendChild(h3);
+
       for (const block of blocks) section.appendChild(block);
-      inner.appendChild(section);
+      return section;
     }
 
     function makeFooterParagraph(parts) {
@@ -5016,46 +5030,50 @@ async function loadRawCatalogue() {
       return p;
     }
 
-    inner.append(eyebrow, title);
+    leftCol.appendChild(
+      makeFooterSection('Creator', [
+        makeFooterParagraph([
+          'Conceived, researched, designed, and built by ',
+          { tag: 'strong', text: 'Anish Girish Baxi' },
+          ', Product Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+        ]),
+        makeFooterParagraph([
+          'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
+        ]),
+      ])
+    );
 
-    addFooterSection('Creator', [
-      makeFooterParagraph([
-        'Conceived, researched, designed, and built by ',
-        { tag: 'strong', text: 'Anish Girish Baxi' },
-        ', Product Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
-      ]),
-      makeFooterParagraph([
-        'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12 November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
-      ]),
-    ]);
+    leftCol.appendChild(
+      makeFooterSection('Methodology & Data', [
+        makeFooterParagraph([
+          'Plate-solved coordinates from the original DSLR photograph were cross-matched against the European Space Agency’s ',
+          { tag: 'strong', text: 'Gaia DR3' },
+          ' catalogue, retaining sources down to apparent magnitude ',
+          { tag: 'em', text: 'G' },
+          ' ≤ 8.6.',
+        ]),
+        makeFooterParagraph([
+          'Distances use ',
+          { tag: 'strong', text: 'Bailer-Jones geometric estimates' },
+          ' (Gaia EDR3) rather than naive parallax inversion, preserving asymmetric uncertainty bounds. Stellar radii are approximated via the Stefan–Boltzmann relation from Gaia GSP-Phot temperatures and FLAME luminosities; colour mappings follow Gaia ',
+          { tag: 'em', text: 'BP − RP' },
+          ' photometry.',
+        ]),
+      ])
+    );
 
-    addFooterSection('Methodology & Data', [
-      makeFooterParagraph([
-        'Plate-solved coordinates from the original DSLR photograph were cross-matched against the European Space Agency’s ',
-        { tag: 'strong', text: 'Gaia DR3' },
-        ' catalogue, retaining sources down to apparent magnitude ',
-        { tag: 'em', text: 'G' },
-        ' ≤ 8.6.',
-      ]),
-      makeFooterParagraph([
-        'Distances use ',
-        { tag: 'strong', text: 'Bailer-Jones geometric estimates' },
-        ' (Gaia EDR3) rather than naive parallax inversion, preserving asymmetric uncertainty bounds. Stellar radii are approximated via the Stefan–Boltzmann relation from Gaia GSP-Phot temperatures and FLAME luminosities; colour mappings follow Gaia ',
-        { tag: 'em', text: 'BP − RP' },
-        ' photometry.',
-      ]),
-    ]);
-
-    addFooterSection('Disclaimers & Warnings', [
-      makeFooterParagraph([
-        { tag: 'strong', text: 'Scientific caveats: ' },
-        'Visual sizes, camera lens flares, and non-linear distance scales are tuned for legibility and exploratory storytelling, not astrometric measurement. Absolute magnitudes and colours are uncorrected for interstellar dust extinction, and many stars are unresolved binary or multiple systems.',
-      ]),
-      makeFooterParagraph([
-        { tag: 'strong', text: 'Photosensitivity notice: ' },
-        'Interactive 3D navigation and scroll-driven starfield transitions involve dense moving point fields on high-contrast dark backgrounds.',
-      ]),
-    ]);
+    rightCol.appendChild(
+      makeFooterSection('Disclaimers & Warnings', [
+        makeFooterParagraph([
+          { tag: 'strong', text: 'Scientific caveats: ' },
+          'Visual sizes, camera lens flares, and non-linear distance scales are tuned for legibility and exploratory storytelling, not astrometric measurement. Absolute magnitudes and colours are uncorrected for interstellar dust extinction, and many stars are unresolved binary or multiple systems.',
+        ]),
+        makeFooterParagraph([
+          { tag: 'strong', text: 'Photosensitivity notice: ' },
+          'Interactive 3D navigation and scroll-driven starfield transitions involve dense moving point fields on high-contrast dark backgrounds.',
+        ]),
+      ])
+    );
 
     const shareIntro = makeFooterParagraph([
       'If this essay sparked a question about what sits behind a patch of night sky, feel free to share the link with fellow stargazers, students, and curious readers.',
@@ -5095,7 +5113,13 @@ async function loadRawCatalogue() {
       document.createTextNode('.')
     );
 
-    addFooterSection('Share & Cite', [shareIntro, actions, citation]);
+    rightCol.appendChild(
+      makeFooterSection('Share & Cite', [shareIntro, actions, citation])
+    );
+
+    inner.append(leftCol, rightCol);
+    footer.appendChild(inner);
+    (document.querySelector('.page') || document.body).appendChild(footer);
 
     footer.appendChild(inner);
     (document.querySelector('.page') || document.body).appendChild(footer);
