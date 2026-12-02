@@ -7,8 +7,8 @@
   color-scheme: dark;
 
   /* Dark theme palette */
-  --bg: #0f172a;          /* primary background: page, graphs, 3D, starfields */
-  --bg-2: #1e293b;        /* secondary background: cards, tooltips, buttons */
+  --bg: #11131a;          /* primary background: page, graphs, 3D, starfields */
+  --bg-2: #242c39;        /* secondary background: cards, tooltips, buttons */
   --text: #f1f5f9;        /* primary text: body copy */
   --text-2: #94a3b8;      /* secondary text: labels, annotations, side notes */
   --white: #ffffff;       /* titles */
