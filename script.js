@@ -5044,9 +5044,9 @@ const HERO_W = 1536;
     leftCol.appendChild(
       makeFooterSection('Creator', [
         makeFooterParagraph([
-          'Researched, designed, and built by ',
+          'Researched, and built by ',
           { tag: 'strong', text: 'Anish Baxi' },
-          ', Design undergraduate (B.Des) at BITS Design School. Built with D3.js, Three.js, HTML5 Canvas, and vanilla JavaScript.',
+          ', Design undergraduate (B.Des) at BITS Design School. Built with Figma, D3.js, Three.js, and vanilla JavaScript.',
         ]),
         makeFooterParagraph([
           'All starfield reconstructions, interactive diagrams, and text were crafted around a single 30-second exposure taken on 12th November 2026 at 7:40 PM IST in Ganeshgudi, Karnataka.',
@@ -5078,11 +5078,7 @@ const HERO_W = 1536;
         makeFooterParagraph([
           { tag: 'strong', text: 'Scientific caveats: ' },
           'Visual sizes, camera lens flares, and non-linear distance scales are tuned for legibility and exploratory storytelling, not astrometric measurement. Absolute magnitudes and colours are uncorrected for interstellar dust extinction, and many stars are unresolved binary or multiple systems.',
-        ]),
-        makeFooterParagraph([
-          { tag: 'strong', text: 'Photosensitivity notice: ' },
-          'Interactive 3D navigation and scroll-driven starfield transitions involve dense moving point fields on high-contrast dark backgrounds.',
-        ]),
+        ]),        
       ])
     );
 
