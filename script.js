@@ -26,8 +26,8 @@ if (introInput && introPreview && introSlot) {
 
 // Dark theme tokens (keep in sync with styles.css)
 const THEME = {
-  bg: '#0F172A',
-  bg2: '#1E293B',
+  bg: '#11131a' ,          
+  bg-2: '#242C39' ,        
   text: '#F1F5F9',
   text2: '#94A3B8',
   white: '#FFFFFF',
